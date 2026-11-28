@@ -83,6 +83,12 @@ gravity-hud does not forecast when a quota will run out. That is the part of agy
 <details>
 <summary>Install details, flags, and the Antigravity plugin</summary>
 
+Pin v0.1.0:
+
+```bash
+npx github:sb1733831438-maker/gravity-hud#v0.1.0 install
+```
+
 `node bin/gravity-hud.js install` copies a small launcher to `~/.gemini/antigravity-cli/gravity-hud/`, backs up `~/.gemini/antigravity-cli/settings.json` when the file already exists, and sets:
 
 ```json
