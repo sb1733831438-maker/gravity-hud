@@ -83,6 +83,12 @@ gravity-hud 不会预测配额何时用完。如果需要节奏预测，agy-powe
 <details>
 <summary>安装细节、参数，以及 Antigravity 插件</summary>
 
+固定到 v0.1.0：
+
+```bash
+npx github:sb1733831438-maker/gravity-hud#v0.1.0 install
+```
+
 `node bin/gravity-hud.js install` 会把一个很小的启动脚本复制到 `~/.gemini/antigravity-cli/gravity-hud/`。如果 `~/.gemini/antigravity-cli/settings.json` 已经存在，会先做备份，然后写入：
 
 ```json
