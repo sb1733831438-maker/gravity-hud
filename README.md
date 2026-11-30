@@ -4,6 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/sb1733831438-maker/gravity-hud/actions/workflows/ci.yml/badge.svg)](https://github.com/sb1733831438-maker/gravity-hud/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sb1733831438-maker/gravity-hud)](https://github.com/sb1733831438-maker/gravity-hud/releases)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-339933.svg)](package.json)
 
 **Unofficial.** gravity-hud is an independent open-source project. It is not affiliated with, endorsed by, or sponsored by Google. Antigravity is a trademark of Google LLC.
@@ -11,6 +12,8 @@
 A real-time status line for the [Antigravity CLI](https://antigravity.google/docs/cli/statusline/) (`agy`). Two lines by default: what the agent is doing, which model, which repo, and how close you are to the context window and the quota reset. Turn on one more preset when you also want the tool it is running and the checklist it is working through.
 
 **Compatibility:** Tested with agy 1.5.18–1.5.20.
+
+![gravity-hud in a real agy session](assets/demo.gif)
 
 ## Install
 
@@ -31,8 +34,6 @@ node bin/gravity-hud.js install
 Node.js 18 or newer. Restart `agy` after install, or run `/statusline enable` if the command was saved disabled.
 
 ## What you see
-
-![gravity-hud in a real agy session](assets/demo.gif)
 
 A recorded `agy` 1.5.18 session with the `full` preset: model, context bar, live tools, todos, and a subagent. The static image below is the same renderer, built from [`fixtures/session.json`](fixtures/session.json) and [`fixtures/transcript.jsonl`](fixtures/transcript.jsonl). The default install is the first two lines. `full` adds tools, subagents, todos, and cost. Sample git state in the preview is `main*`.
 
@@ -74,13 +75,25 @@ Public projects as of November 2026. This is a feature sketch, not a scoreboard.
 | --- | --- | --- | --- | --- | --- |
 | Transcript tools and todos | Yes, incremental | Session payload widgets | Large indicator set | Context, quota, model, agent | Payload fields; no transcript checklist |
 | Context and quota | Bars and reset countdown | Bars, pace, and run-out forecasts | Several quota pools and locales | Compact bars | Bars, token counts, reset countdown |
-| Git | Branch and dirty, from local git | Branch, ahead/behind, stash, links | Branch and dirty | Limited | Branch and dirty, from the payload or local git |
+| Git | Branch, dirty, ahead/behind | Branch, ahead/behind, stash, links | Branch and dirty | Limited | Branch and dirty, from the payload or local git |
 | Themes | 4 presets, 16-color | Many themes and a live editor | Locales and label styles | Icon set | 256-color with Nerd Font glyphs, plus a 16-color classic mode |
 | Runtime dependencies | None beyond Node.js | None | Node.js | Node.js (bundled script) | Bash and `jq`, or Windows PowerShell |
 | Install | `npx github:sb1733831438-maker/gravity-hud install` | `npx agy-powerline` | `agy plugin install` | Plugin archive | `install.sh` / `install.ps1` edits `settings.json` |
 | Network | Never | None claimed by the project | Not required for the status line | Can refresh quota via `agy` | Does not upload the session payload |
 
 gravity-hud does not forecast when a quota will run out. That is the part of agy-powerline worth using if you want pacing. This project reads the conversation transcript for tools and todos. The [Weby Homelab statusline](https://github.com/weby-homelab/antigravity-cli-statusline) is a separate Bash and PowerShell renderer with host metrics and width-packed rows.
+
+## FAQ
+
+**What does the default show?** Model, project, git branch (with `*` when dirty, and `↑`/`↓` when the branch is ahead or behind), context used, and quota remaining with a reset countdown.
+
+**How do I see tools, todos, and cost?** `gravity-hud install --preset full`, or set `"preset": "full"` in the config file. `"preset": "line"` keeps the same facts on one row. The full preset also shows how long the transcript has been open.
+
+**Does it phone home or print my email?** No network calls, and the account email from agy is never printed.
+
+**How do I remove it?** `gravity-hud uninstall` restores the previous status line.
+
+**Which agy versions?** 1.5.18 through 1.5.20. Newer builds should keep working as long as the status-line JSON stays compatible.
 
 <details>
 <summary>Install details, flags, and the Antigravity plugin</summary>

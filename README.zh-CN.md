@@ -4,6 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/sb1733831438-maker/gravity-hud/actions/workflows/ci.yml/badge.svg)](https://github.com/sb1733831438-maker/gravity-hud/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sb1733831438-maker/gravity-hud)](https://github.com/sb1733831438-maker/gravity-hud/releases)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-339933.svg)](package.json)
 
 **非官方项目。** gravity-hud 是独立的开源软件，与 Google 没有附属、背书或赞助关系。Antigravity 是 Google LLC 的商标。
@@ -11,6 +12,8 @@
 这是 [Antigravity CLI](https://antigravity.google/docs/cli/statusline/)（`agy`）的实时状态栏。默认两行：代理在做什么、当前模型、所在仓库，以及上下文窗口和配额重置还剩多少。需要看到正在运行的工具和任务清单时，再打开 `full` 预设。
 
 **兼容性：** 已在 agy 1.5.18–1.5.20 上验证。
+
+![gravity-hud 在真实 agy 会话中](assets/demo.gif)
 
 ## 安装
 
@@ -31,8 +34,6 @@ node bin/gravity-hud.js install
 需要 Node.js 18 或更新版本。安装后重启 `agy`；如果命令被保存成禁用状态，运行 `/statusline enable`。
 
 ## 你会看到什么
-
-![gravity-hud 在真实 agy 会话中](assets/demo.gif)
 
 这是一段真实的 `agy` 1.5.18 会话录像，使用 `full` 预设，可以看到模型、上下文条、正在调用的工具、待办，以及一个子代理。下面的静图是同一套渲染器的输出，来自 [`fixtures/session.json`](fixtures/session.json) 和 [`fixtures/transcript.jsonl`](fixtures/transcript.jsonl)，生成文件为 `assets/hero.svg`。默认安装只显示前两行。`full` 预设额外显示工具、子代理、待办和费用。预览里的 git 状态是示例值 `main*`。
 
@@ -74,13 +75,25 @@ node bin/gravity-hud.js < fixtures/session.json
 | --- | --- | --- | --- | --- | --- |
 | transcript 工具与待办 | 有，增量解析 | 会话载荷上的小部件 | 大量指标 | 上下文、配额、模型、代理状态 | 载荷字段；不解析 transcript 清单 |
 | 上下文与配额 | 进度条和重置倒计时 | 进度条、节奏和耗尽预测 | 多个配额池和多语言 | 紧凑进度条 | 进度条、token 计数、重置倒计时 |
-| Git | 本地 git 的分支和脏标记 | 分支、领先/落后、stash、链接 | 分支和脏标记 | 有限 | 分支和脏标记，来自载荷或本地 git |
+| Git | 分支、脏标记、领先/落后 | 分支、领先/落后、stash、链接 | 分支和脏标记 | 有限 | 分支和脏标记，来自载荷或本地 git |
 | 主题 | 4 个预设，16 色 | 多套主题和实时编辑器 | 语言和标签样式 | 图标集 | 256 色加 Nerd Font，另有 16 色经典模式 |
 | 运行时依赖 | 除 Node.js 外无 | 无 | Node.js | Node.js（已打包脚本） | Bash 与 `jq`，或 Windows PowerShell |
 | 安装 | `npx github:sb1733831438-maker/gravity-hud install` | `npx agy-powerline` | `agy plugin install` | 插件压缩包 | `install.sh` / `install.ps1` 修改 `settings.json` |
 | 网络 | 从不访问 | 项目说明中称没有 | 状态栏本身不需要 | 可以通过 `agy` 刷新配额 | 不上传会话载荷 |
 
 gravity-hud 不会预测配额何时用完。如果需要节奏预测，agy-powerline 是专门做这件事的。本项目从会话 transcript 读取工具和待办。[Weby Homelab 的状态栏](https://github.com/weby-homelab/antigravity-cli-statusline)是另一套 Bash 与 PowerShell 渲染器，带主机指标和按宽度打包的行。
+
+## 常见问题
+
+**默认显示什么？** 模型、项目、git 分支（有未提交改动时带 `*`，领先或落后上游时带 `↑` / `↓`）、已用上下文，以及剩余配额和重置倒计时。
+
+**怎样看到工具、待办和费用？** 运行 `gravity-hud install --preset full`，或在配置里把 `"preset"` 设为 `full`。`"preset": "line"` 把同样的信息放在一行。`full` 还会显示 transcript 已经打开了多久。
+
+**会联网或打印邮箱吗？** 不联网，也不打印 agy 提供的账户邮箱。
+
+**怎样卸掉？** `gravity-hud uninstall` 会恢复之前的状态栏。
+
+**支持哪些 agy 版本？** 1.5.18 到 1.5.20。只要状态栏 JSON 仍然兼容，更新的版本也可以继续用。
 
 <details>
 <summary>安装细节、参数，以及 Antigravity 插件</summary>
