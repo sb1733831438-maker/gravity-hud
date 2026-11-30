@@ -6,21 +6,43 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { collectGit, parseGitStatus } from '../lib/git.js';
 import { resolveConfig } from '../lib/config.js';
+import { renderHud } from '../lib/render.js';
+import { stripAnsi } from '../lib/ansi.js';
 
 test('parseGitStatus reads branch and dirty files', () => {
-  assert.deepEqual(parseGitStatus('## main...origin/main\n'), { branch: 'main', dirty: false });
+  assert.deepEqual(parseGitStatus('## main...origin/main\n'), { branch: 'main', dirty: false, ahead: 0, behind: 0 });
   assert.deepEqual(parseGitStatus('## feature/hud...origin/feature/hud [ahead 1]\n M file.js\n'), {
     branch: 'feature/hud',
     dirty: true,
+    ahead: 1,
+    behind: 0,
   });
-  assert.deepEqual(parseGitStatus('## HEAD (no branch)\n'), { branch: 'HEAD', dirty: false });
-  assert.deepEqual(parseGitStatus('## No commits yet on master\n'), { branch: 'master', dirty: false });
-  assert.deepEqual(parseGitStatus('## Initial commit on main\n'), { branch: 'main', dirty: false });
+  assert.deepEqual(parseGitStatus('## main...origin/main [ahead 2, behind 1]\n'), {
+    branch: 'main',
+    dirty: false,
+    ahead: 2,
+    behind: 1,
+  });
+  assert.deepEqual(parseGitStatus('## HEAD (no branch)\n'), { branch: 'HEAD', dirty: false, ahead: 0, behind: 0 });
+  assert.deepEqual(parseGitStatus('## No commits yet on master\n'), { branch: 'master', dirty: false, ahead: 0, behind: 0 });
+  assert.deepEqual(parseGitStatus('## Initial commit on main\n'), { branch: 'main', dirty: false, ahead: 0, behind: 0 });
   assert.deepEqual(parseGitStatus('## No commits yet on feature/hud\nA  file.js\n'), {
     branch: 'feature/hud',
     dirty: true,
+    ahead: 0,
+    behind: 0,
   });
   assert.equal(parseGitStatus(''), null);
+});
+
+test('the status line shows commits ahead of and behind the upstream', () => {
+  const text = stripAnsi(renderHud({
+    session: { terminal_width: 80 },
+    config: resolveConfig({ color: false }),
+    git: { kind: 'git', branch: 'main', dirty: true, ahead: 2, behind: 1 },
+    env: {},
+  }));
+  assert.match(text, /main\* ↑2 ↓1/);
 });
 
 test('local git reports a clean and a dirty worktree', () => {
