@@ -92,6 +92,23 @@ test('render --preset full uses the antigravity-cli transcript', () => {
   }
 });
 
+test('install previews a sample and tells you how to uninstall', () => {
+  const { home, env } = isolatedEnv();
+  try {
+    const result = run(['install', '--dry-run'], { env });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Preview:/);
+    assert.match(result.stdout, /Uninstall: gravity-hud uninstall/);
+    assert.match(result.stdout, /TOOL|READY/);
+    const doctor = run(['doctor'], { env });
+    assert.equal(doctor.status, 0, doctor.stderr);
+    assert.match(doctor.stdout, /launcher missing/);
+    assert.match(doctor.stdout, /settings not configured/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('broken stdin still prints a line and exits 0', () => {
   const { home, env } = isolatedEnv();
   try {
