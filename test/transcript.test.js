@@ -279,6 +279,14 @@ test('a missing payload transcript path falls back to the antigravity-cli file',
   }
 });
 
+test('the earliest created_at becomes the session start', () => {
+  const state = emptyTranscript();
+  reduceRecord(state, { type: 'USER_INPUT', created_at: '2026-11-26T09:10:00Z' });
+  reduceRecord(state, { type: 'PLANNER_RESPONSE', created_at: '2026-11-26T09:08:00Z' });
+  reduceRecord(state, { type: 'GENERIC', created_at: 'not-a-date' });
+  assert.equal(state.startedAt, '2026-11-26T09:08:00Z');
+});
+
 function requireHash(filePath) {
   return createHash('sha256').update(filePath).digest('hex').slice(0, 16);
 }
