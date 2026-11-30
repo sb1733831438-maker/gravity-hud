@@ -10,6 +10,8 @@
 
 这是 [Antigravity CLI](https://antigravity.google/docs/cli/statusline/)（`agy`）的实时状态栏。默认两行：代理在做什么、当前模型、所在仓库，以及上下文窗口和配额重置还剩多少。需要看到正在运行的工具和任务清单时，再打开 `full` 预设。
 
+**兼容性：** 已在 agy 1.5.18–1.5.20 上验证。
+
 ## 安装
 
 ```bash
