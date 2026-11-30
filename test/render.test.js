@@ -329,6 +329,21 @@ test('full preset shows how long the transcript has been open', () => {
   assert.doesNotMatch(compact, /up 12m/);
 });
 
+test('the line preset keeps the status on one row', () => {
+  const session = parsedSession();
+  session.terminal_width = 160;
+  const text = renderHud({
+    session,
+    config: resolveConfig({ preset: 'line', color: false }),
+    git: { kind: 'git', branch: 'main', dirty: false, ahead: 0, behind: 0 },
+    env: {},
+  });
+  assert.equal(text.includes('\n'), false);
+  assert.match(text, /TOOL/);
+  assert.match(text, /ctx/);
+  assert.match(text, /week/);
+});
+
 test('corrupt config falls back and still renders', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'gravity-hud-cfg-'));
   try {
