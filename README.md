@@ -10,6 +10,8 @@
 
 A real-time status line for the [Antigravity CLI](https://antigravity.google/docs/cli/statusline/) (`agy`). Two lines by default: what the agent is doing, which model, which repo, and how close you are to the context window and the quota reset. Turn on one more preset when you also want the tool it is running and the checklist it is working through.
 
+**Compatibility:** Tested with agy 1.5.18–1.5.20.
+
 ## Install
 
 ```bash
