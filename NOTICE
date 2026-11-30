@@ -1,0 +1,13 @@
+# Notices
+
+gravity-hud is MIT licensed. See [LICENSE](LICENSE).
+
+The quota pace forecast in `lib/pace.js` is original code. It follows the approach of these MIT projects and does not copy their source:
+
+- [ccusage](https://github.com/ccusage/ccusage) (MIT, Copyright (c) 2025 ryoppippi). Block reports divide tokens used by the time elapsed in the active window, project that burn rate forward, and leave the projection empty when there is no active burn. The description is in `docs/guide/blocks-reports.md`.
+- [agy-powerline](https://github.com/wassim-azi/agy-powerline) (MIT, Copyright (c) 2026 agy-powerline contributors). `src/lib/formatters.js` `formatQuotaForecast` waits `MIN_FORECAST_ELAPSED_SEC` (600 seconds) before it will name a run-out time, estimates that time as remaining × elapsed ÷ used, and reports it only when the run-out is before the reset.
+- [Claude-Code-Usage-Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor) (MIT, Copyright (c) 2025 Maciej). Predictions come from recent usage velocity, and a number is withheld until that history is enough. gravity-hud does not use its P90 plan-limit table. agy already sends `remaining_fraction` and a reset time.
+
+agy does not send a usage history. gravity-hud stores its own samples (timestamp, remaining percent, reset time) in the local cache and fits a line to the samples from the current reset window. That line is the same constant burn rate ccusage uses when the window start is unknown.
+
+[claude-hud](https://github.com/jarrodwatts/claude-hud) (MIT, Copyright (c) 2026 Jarrod Watts) is the layout this project was inspired by. gravity-hud is not a fork of it. [ccstatusline](https://github.com/sirmalloc/ccstatusline) was checked for a quota-pace segment; its status line does not keep a local remaining-percent history for agy.

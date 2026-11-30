@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "gravity-hud",
   "displayName": "Gravity HUD",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Real-time statusline HUD for the Antigravity CLI, with context and quota bars, git state, and transcript-aware tools and todos.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

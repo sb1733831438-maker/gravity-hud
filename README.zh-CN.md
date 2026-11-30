@@ -53,6 +53,7 @@ todos 2/5 · Draw the context bar
 
 - 代理状态、模型与 effort、项目目录，以及本地 git 分支。工作区有未提交改动时，分支名后带 `*`。
 - 上下文条（已用）和配额条（剩余），重置倒计时来自 `reset_in_seconds` 或 `reset_time`。
+- `full` 和 `line` 预设在本地样本覆盖十分钟后显示节奏：`pace limit in ~1h20m, before reset`，或 `on track, ~12% left`。默认预设保持安静，除非把 `segments.pace` 打开。
 - 窄终端会丢掉低优先级片段，而不是把一行拆乱。`TERM=dumb` 或 `--ascii` 时进度条改为 `#` 和 `-`。
 - 可选行在默认预设中关闭：当前与最近的工具、子代理，以及从会话 transcript 解析出的待办进度。
 - transcript 按增量解析。缓存记下文件偏移，刷新时不必重读整份日志。
@@ -74,20 +75,20 @@ node bin/gravity-hud.js < fixtures/session.json
 | | gravity-hud | [agy-powerline](https://github.com/wassim-azi/agy-powerline) | [antigravity-cli-statusline](https://github.com/AndyAWD/antigravity-cli-statusline) | [agy-hud](https://github.com/franksde/agy-hud) | [antigravity-cli-statusline](https://github.com/weby-homelab/antigravity-cli-statusline) |
 | --- | --- | --- | --- | --- | --- |
 | transcript 工具与待办 | 有，增量解析 | 会话载荷上的小部件 | 大量指标 | 上下文、配额、模型、代理状态 | 载荷字段；不解析 transcript 清单 |
-| 上下文与配额 | 进度条和重置倒计时 | 进度条、节奏和耗尽预测 | 多个配额池和多语言 | 紧凑进度条 | 进度条、token 计数、重置倒计时 |
+| 上下文与配额 | 进度条、重置倒计时，以及本地消耗速率预测 | 进度条、节奏和耗尽预测 | 多个配额池和多语言 | 紧凑进度条 | 进度条、token 计数、重置倒计时 |
 | Git | 分支、脏标记、领先/落后 | 分支、领先/落后、stash、链接 | 分支和脏标记 | 有限 | 分支和脏标记，来自载荷或本地 git |
 | 主题 | 4 个预设，16 色 | 多套主题和实时编辑器 | 语言和标签样式 | 图标集 | 256 色加 Nerd Font，另有 16 色经典模式 |
 | 运行时依赖 | 除 Node.js 外无 | 无 | Node.js | Node.js（已打包脚本） | Bash 与 `jq`，或 Windows PowerShell |
 | 安装 | `npx github:sb1733831438-maker/gravity-hud install` | `npx agy-powerline` | `agy plugin install` | 插件压缩包 | `install.sh` / `install.ps1` 修改 `settings.json` |
 | 网络 | 从不访问 | 项目说明中称没有 | 状态栏本身不需要 | 可以通过 `agy` 刷新配额 | 不上传会话载荷 |
 
-gravity-hud 不会预测配额何时用完。如果需要节奏预测，agy-powerline 是专门做这件事的。本项目从会话 transcript 读取工具和待办。[Weby Homelab 的状态栏](https://github.com/weby-homelab/antigravity-cli-statusline)是另一套 Bash 与 PowerShell 渲染器，带主机指标和按宽度打包的行。
+`full` 和 `line` 预设会根据 gravity-hud 自己记下的样本预测配额节奏，因为 agy 不提供用量历史。当前重置窗口里凑不满三个、跨度不到十分钟的样本时，不显示任何数字。算法是 [ccusage](https://github.com/ccusage/ccusage) 的 blocks 和 [agy-powerline](https://github.com/wassim-azi/agy-powerline) 的 `formatQuotaForecast` 所用的直线消耗率（均为 MIT）：用量除以经过的时间，再和重置时刻比较。[Claude Code Usage Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)（MIT）是「近期速率还不够就先不报数字」这条规则的另一个来源。详见 [NOTICE](NOTICE)。本项目仍从会话 transcript 读取工具和待办。[Weby Homelab 的状态栏](https://github.com/weby-homelab/antigravity-cli-statusline)是另一套 Bash 与 PowerShell 渲染器，带主机指标和按宽度打包的行。
 
 ## 常见问题
 
 **默认显示什么？** 模型、项目、git 分支（有未提交改动时带 `*`，领先或落后上游时带 `↑` / `↓`）、已用上下文，以及剩余配额和重置倒计时。
 
-**怎样看到工具、待办和费用？** 运行 `gravity-hud install --preset full`，或在配置里把 `"preset"` 设为 `full`。`"preset": "line"` 把同样的信息放在一行。`full` 还会显示 transcript 已经打开了多久。
+**怎样看到工具、待办、费用和配额节奏？** 运行 `gravity-hud install --preset full`，或在配置里把 `"preset"` 设为 `full`。`"preset": "line"` 把同样的信息放在一行，并把节奏收成 `~1h20m` 或 `~12% left`。`full` 还会显示 transcript 已经打开了多久。样本不足十分钟时，节奏一栏留空。`"segments": { "pace": false }` 可以关掉它。
 
 **会联网或打印邮箱吗？** 不联网，也不打印 agy 提供的账户邮箱。
 
@@ -171,7 +172,8 @@ node ~/.gemini/config/plugins/gravity-hud/bin/gravity-hud.js install
 | --- | --- |
 | `minimal` | 状态、模型、git、上下文、配额 |
 | `compact` | 默认。再加上项目、模式、沙箱和后台任务数 |
-| `full` | 在 compact 之上加上工具、子代理、transcript 待办和估算费用 |
+| `line` | 把 compact 放在一行，并附上短节奏（`~1h20m` 或 `~12% left`） |
+| `full` | 在 compact 之上加上工具、子代理、transcript 待办、估算费用、会话时长，以及配额节奏预测 |
 
 主题有 `gravity`（默认）、`dawn`、`ember`、`mono`。它们只用 16 色 ANSI，以便在 `agy` 的 TUI 里保持可读。`colors` 可以替换单个 ANSI 色号，例如 `{ "model": "95", "good": "96" }`。`bars.width` 设置进度条长度（4–20）。`gitTimeoutMs` 限制本地 `git status` 的时间（50–2000，默认 180）。
 
@@ -190,6 +192,8 @@ agy 1.5.18 的清单来自最近一次 `update_steps`。`steps` 是 JSON 字符�
 标记沿用任务文件的写法：`[ ]` 未开始，`[/]` 进行中，`[x]` 完成。普通源码文件里的勾选框会被忽略。工具标签只显示文件名或程序名，不显示完整命令行。
 
 缓存是配置目录下的一份小 JSON，只保存文件偏移和这些短标签。首次读取超过 1.5 MB 的文件时只扫尾部 512 KB，免得一次刷新太慢；之后的追加内容从保存的偏移继续读。
+
+节奏样本在旁边的 `cache/pace.json`。每一行只有时间戳、剩余百分比和该配额桶的重置时间。每个桶最多 48 行，在 Unix 上文件模式为 `0600`，大约每 30 秒才重写一次。进入新的重置窗口后，旧行会被丢掉。预览渲染不会写这个文件。
 
 ## 隐私
 

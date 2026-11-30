@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- The `full` and `line` presets forecast quota pace from local samples. The chip stays blank until three samples cover ten minutes of the current reset window.
+- A run-out before the reset reads `pace limit in ~1h20m, before reset`. A rate that lasts the window reads `on track, ~66% left`. The one-line preset shortens those to `~1h20m` and `~12% left`.
+- The burn rate is the straight line used by ccusage and by agy-powerline's quota forecast. See NOTICE.
+
 ## 0.2.0
 
 - Git branch shows how many commits you are ahead of or behind the upstream.
