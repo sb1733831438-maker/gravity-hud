@@ -53,6 +53,7 @@ Inspired by [claude-hud](https://github.com/jarrodwatts/claude-hud) by Jarrod Wa
 
 - Agent state, model and effort, project directory, and a live git branch with a `*` when the worktree is dirty.
 - A context bar (used) and a quota bar (remaining) with a reset countdown from `reset_in_seconds` or `reset_time`.
+- On the `full` and `line` presets, a pace chip once local samples cover ten minutes: `pace limit in ~1h20m, before reset`, or `on track, ~12% left`. The default preset stays quiet until you turn `segments.pace` on.
 - Narrow terminals drop lower-priority segments instead of wrapping into a mess. `TERM=dumb` and `--ascii` switch the bars to `#` and `-`.
 - Optional lines, off in the default preset: the current and recent tools, subagents, and todo progress parsed from the conversation transcript.
 - Transcript parsing is incremental. A small cache remembers the byte offset, so a refresh does not reread the whole log.
@@ -74,20 +75,20 @@ Public projects as of November 2026. This is a feature sketch, not a scoreboard.
 | | gravity-hud | [agy-powerline](https://github.com/wassim-azi/agy-powerline) | [antigravity-cli-statusline](https://github.com/AndyAWD/antigravity-cli-statusline) | [agy-hud](https://github.com/franksde/agy-hud) | [antigravity-cli-statusline](https://github.com/weby-homelab/antigravity-cli-statusline) |
 | --- | --- | --- | --- | --- | --- |
 | Transcript tools and todos | Yes, incremental | Session payload widgets | Large indicator set | Context, quota, model, agent | Payload fields; no transcript checklist |
-| Context and quota | Bars and reset countdown | Bars, pace, and run-out forecasts | Several quota pools and locales | Compact bars | Bars, token counts, reset countdown |
+| Context and quota | Bars, reset countdown, and a local burn-rate forecast | Bars, pace, and run-out forecasts | Several quota pools and locales | Compact bars | Bars, token counts, reset countdown |
 | Git | Branch, dirty, ahead/behind | Branch, ahead/behind, stash, links | Branch and dirty | Limited | Branch and dirty, from the payload or local git |
 | Themes | 4 presets, 16-color | Many themes and a live editor | Locales and label styles | Icon set | 256-color with Nerd Font glyphs, plus a 16-color classic mode |
 | Runtime dependencies | None beyond Node.js | None | Node.js | Node.js (bundled script) | Bash and `jq`, or Windows PowerShell |
 | Install | `npx github:sb1733831438-maker/gravity-hud install` | `npx agy-powerline` | `agy plugin install` | Plugin archive | `install.sh` / `install.ps1` edits `settings.json` |
 | Network | Never | None claimed by the project | Not required for the status line | Can refresh quota via `agy` | Does not upload the session payload |
 
-gravity-hud does not forecast when a quota will run out. That is the part of agy-powerline worth using if you want pacing. This project reads the conversation transcript for tools and todos. The [Weby Homelab statusline](https://github.com/weby-homelab/antigravity-cli-statusline) is a separate Bash and PowerShell renderer with host metrics and width-packed rows.
+The `full` and `line` presets forecast quota pace from samples gravity-hud stores locally, because agy does not send a usage history. Nothing is printed until three samples cover ten minutes of the current reset window. The forecast is the straight-line burn rate used by [ccusage](https://github.com/ccusage/ccusage) blocks and by [agy-powerline](https://github.com/wassim-azi/agy-powerline)'s `formatQuotaForecast` (both MIT): usage divided by elapsed time, then compared with the reset. [Claude Code Usage Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor) (MIT) is the other source of that "wait until the recent rate is real" rule. See [NOTICE](NOTICE). This project still reads the conversation transcript for tools and todos. The [Weby Homelab statusline](https://github.com/weby-homelab/antigravity-cli-statusline) is a separate Bash and PowerShell renderer with host metrics and width-packed rows.
 
 ## FAQ
 
 **What does the default show?** Model, project, git branch (with `*` when dirty, and `↑`/`↓` when the branch is ahead or behind), context used, and quota remaining with a reset countdown.
 
-**How do I see tools, todos, and cost?** `gravity-hud install --preset full`, or set `"preset": "full"` in the config file. `"preset": "line"` keeps the same facts on one row. The full preset also shows how long the transcript has been open.
+**How do I see tools, todos, cost, and quota pace?** `gravity-hud install --preset full`, or set `"preset": "full"` in the config file. `"preset": "line"` keeps the same facts on one row and shortens the pace chip to `~1h20m` or `~12% left`. The full preset also shows how long the transcript has been open. Pace stays blank until the local samples cover ten minutes. `"segments": { "pace": false }` turns it off.
 
 **Does it phone home or print my email?** No network calls, and the account email from agy is never printed.
 
@@ -171,7 +172,8 @@ Presets:
 | --- | --- |
 | `minimal` | State, model, git, context, quota |
 | `compact` | The default. Adds project, mode, sandbox, and background task count |
-| `full` | Compact, plus tools, subagents, transcript todos, and estimated cost |
+| `line` | Compact on one row, plus a short pace chip (`~1h20m` or `~12% left`) |
+| `full` | Compact, plus tools, subagents, transcript todos, cost, session age, and a quota pace forecast |
 
 Themes are `gravity` (default), `dawn`, `ember`, and `mono`. They use the 16-color ANSI palette so they survive the `agy` TUI. `colors` can replace individual ANSI codes, for example `{ "model": "95", "good": "96" }`. `bars.width` sets the meter length (4–20). `gitTimeoutMs` clamps the local `git status` (50–2000, default 180).
 
@@ -190,6 +192,8 @@ On agy 1.5.18 the checklist is the latest `update_steps` call. `steps` is a JSON
 Marks follow the task file convention: `[ ]` pending, `[/]` in progress, `[x]` done. Checkboxes in ordinary source files are ignored. A tool chip shows a file basename or the program name, not the full command line.
 
 The cache is a small JSON file under the config directory. It stores the file offset plus those short labels. Files larger than 1.5 MB are tailed (512 KB) on the first read so a refresh stays cheap; later appends are read from the saved offset.
+
+Pace samples live in `cache/pace.json` next to that cache. Each row is a timestamp, a remaining percent, and the reset time for one quota bucket. The file is capped at 48 rows per bucket and mode `0600` on Unix. It is rewritten only every 30 seconds. A new reset window drops the previous rows. Preview renders do not write it.
 
 ## Privacy
 
