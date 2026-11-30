@@ -310,6 +310,25 @@ test('signed-in agy 1.5.18 session renders model, counts, and confirm', () => {
   assert.doesNotMatch(text, /tasks null|update_steps|manage_task|Keep the report short|research/);
 });
 
+test('full preset shows how long the transcript has been open', () => {
+  const text = stripAnsi(renderHud({
+    session: { terminal_width: 100, agent_state: 'idle' },
+    config: resolveConfig({ preset: 'full', color: false }),
+    transcript: { tools: [], todos: { items: [] }, task: { name: '', status: '' }, startedAt: '2026-11-26T09:00:00Z' },
+    env: {},
+    now: Date.parse('2026-11-26T09:12:00Z'),
+  }));
+  assert.match(text, /up 12m/);
+  const compact = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ preset: 'compact', color: false }),
+    transcript: { tools: [], todos: { items: [] }, task: { name: '', status: '' }, startedAt: '2026-11-26T09:00:00Z' },
+    env: {},
+    now: Date.parse('2026-11-26T09:12:00Z'),
+  }));
+  assert.doesNotMatch(compact, /up 12m/);
+});
+
 test('corrupt config falls back and still renders', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'gravity-hud-cfg-'));
   try {
