@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Git branch shows how many commits you are ahead of or behind the upstream.
+- The `full` preset shows how long the session transcript has been open.
+- New `line` preset fits the status on one row.
+- `gravity-hud install` prints a sample render and the uninstall command. `doctor` reports a missing launcher.
+- READMEs lead with the demo, the one-line install, and an FAQ.
+
 ## 0.1.0
 
 First release of gravity-hud, a local status line for the Antigravity CLI (`agy`).

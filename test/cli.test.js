@@ -38,7 +38,7 @@ test('version matches package.json', () => {
   assert.equal(VERSION, pkg.version);
   const result = run(['--version'], { env: process.env });
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /0\.1\.0/);
+  assert.match(result.stdout, new RegExp(pkg.version.replace(/\./g, '\\.')));
 });
 
 test('stdin render exits 0 and hides the email', () => {
