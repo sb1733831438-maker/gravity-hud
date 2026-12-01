@@ -179,6 +179,10 @@ node ~/.gemini/config/plugins/gravity-hud/bin/gravity-hud.js install
 
 单独的片段开关仍然优先于预设。只想在 `compact` 上多看一行工具时，把 `"tools"` 设为 `true`。
 
+`"glyphs": "nerd"` 把 git 分支标记、领先/落后箭头，以及上下文和配额标记换成 Nerd Font 图标（分支图标与 [Starship 的 nerd-font 预设](https://github.com/starship/starship/blob/master/docs/public/presets/toml/nerd-font-symbols.toml) 相同）。默认仍是纯文本，所以已有配置不会变。`"glyphs": "auto"` 只在 `NERD_FONT=1` 时用这些图标。ASCII 模式和 `TERM=dumb` 继续用原来的符号。git 片段在 `git stash list` 非空时追加 `stash 2` 这样的计数，为零则不显示。
+
+`"locale": "zh-CN"` 只翻译固定标签（`READY`、`ctx`、`quota` 以及其他短词）。模型名、路径和分支名保持 agy 传来的原文。不写 `locale` 时标签仍是英文。
+
 ## 待办和工具从哪里来
 
 `agy` 不会把清单放进 stdin。状态栏读取会话 JSON 里的 `transcript_path`。每一行是一个 step。工具调用在 `PLANNER_RESPONSE.tool_calls`（`name`、`args`）里，紧随其后的 step（`VIEW_FILE`、`RUN_COMMAND`、`CODE_ACTION`、`GENERIC` 等）是结果。
