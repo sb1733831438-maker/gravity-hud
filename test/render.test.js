@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stripAnsi, visibleLength } from '../lib/ansi.js';
 import { resolveConfig, loadConfig, PRESETS } from '../lib/config.js';
-import { formatReset } from '../lib/format.js';
+import { formatReset, formatResetClock } from '../lib/format.js';
 import { renderHud } from '../lib/render.js';
 import { parseSession, resolveTranscriptPath } from '../lib/session.js';
 import { loadTranscript } from '../lib/transcript.js';
@@ -24,6 +24,33 @@ test('formatReset renders a countdown', () => {
   assert.equal(formatReset(90), '1m30s');
   assert.equal(formatReset(560580), '6d11h');
   assert.equal(formatReset(0), 'due');
+});
+
+test('a reset inside a day also shows the clock, and a weekly reset does not', () => {
+  const now = Date.parse('2026-07-01T00:00:00Z');
+  assert.equal(formatResetClock(90, now, 'UTC'), '00:01');
+  assert.equal(formatResetClock(560580, now, 'UTC'), '');
+  const soon = stripAnsi(renderHud({
+    session: {
+      quota: { 'prompt-5h': { remaining_fraction: 0.5, reset_in_seconds: 120 } },
+      terminal_width: 80,
+    },
+    config: resolveConfig({ color: false }),
+    env: {},
+    now,
+  }));
+  assert.match(soon, /2m \d{2}:\d{2}/);
+  const week = stripAnsi(renderHud({
+    session: {
+      quota: { weekly: { remaining_fraction: 0.9, reset_in_seconds: 560580 } },
+      terminal_width: 80,
+    },
+    config: resolveConfig({ color: false }),
+    env: {},
+    now,
+  }));
+  assert.match(week, /6d11h/);
+  assert.doesNotMatch(week, /6d11h \d{2}:\d{2}/);
 });
 
 test('compact fixture shows model, project, git, context, and quota', () => {
