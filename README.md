@@ -179,6 +179,10 @@ Themes are `gravity` (default), `dawn`, `ember`, and `mono`. They use the 16-col
 
 Individual segment flags still win over the preset. Set `"tools": true` on `compact` if you only want the tool line.
 
+`"glyphs": "nerd"` swaps the git branch mark, the ahead/behind arrows, and the context and quota marks for Nerd Font icons (the git branch icon is the one in [Starship's nerd-font preset](https://github.com/starship/starship/blob/master/docs/public/presets/toml/nerd-font-symbols.toml)). The default is plain text, so an existing config does not change. `"glyphs": "auto"` uses those icons only when `NERD_FONT=1`. ASCII mode and `TERM=dumb` stay on the plain marks. A git segment also appends `stash 2` when `git stash list` is not empty, and hides it at zero.
+
+`"locale": "zh-CN"` translates the fixed labels (`READY`, `ctx`, `quota`, and the other short words). Model names, paths, and branch names stay as agy sent them. Omit `locale` and the labels stay English.
+
 ## How todos and tools are read
 
 `agy` does not put the checklist on stdin. The status line reads `transcript_path` from the session JSON. Each line is a step. Tool calls live on `PLANNER_RESPONSE.tool_calls` (`name`, `args`). The following step (`VIEW_FILE`, `RUN_COMMAND`, `CODE_ACTION`, `GENERIC`, …) is the result.

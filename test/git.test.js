@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { collectGit, parseGitStatus } from '../lib/git.js';
+import { collectGit, parseGitStatus, parseStashList } from '../lib/git.js';
 import { resolveConfig } from '../lib/config.js';
 import { renderHud } from '../lib/render.js';
 import { stripAnsi } from '../lib/ansi.js';
@@ -117,4 +117,42 @@ test('jj and hg skip the local git probe', () => {
   assert.equal(called, false);
   assert.equal(result.kind, 'jj');
   assert.equal(result.branch, 'main');
+});
+
+test('parseStashList counts entries and treats an empty list as zero', () => {
+  assert.equal(parseStashList(''), 0);
+  assert.equal(parseStashList('\n'), 0);
+  assert.equal(parseStashList('stash@{0}: WIP on main: abc\nstash@{1}: On main: notes\n'), 2);
+});
+
+test('a stash count is shown on the git chip and hidden when the segment is off', () => {
+  const shown = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ color: false }),
+    git: { kind: 'git', branch: 'main', dirty: false, ahead: 0, behind: 0, stash: 2 },
+    env: {},
+  }));
+  assert.match(shown, /stash 2/);
+  let probes = 0;
+  const hidden = collectGit(
+    { workspace: { project_dir: '/tmp/not-used' } },
+    resolveConfig({ segments: { git: false } }),
+    () => {
+      probes += 1;
+      return { branch: 'main', dirty: false, ahead: 0, behind: 0 };
+    },
+    () => {
+      probes += 1;
+      return 2;
+    },
+  );
+  assert.equal(hidden, null);
+  assert.equal(probes, 0);
+  const off = stripAnsi(renderHud({
+    session: { terminal_width: 80 },
+    config: resolveConfig({ segments: { git: false }, color: false }),
+    git: { kind: 'git', branch: 'main', dirty: false, stash: 2 },
+    env: {},
+  }));
+  assert.doesNotMatch(off, /stash/);
 });

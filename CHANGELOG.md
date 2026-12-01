@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Opt-in `"glyphs": "nerd"` uses Nerd Font marks for the git branch, ahead/behind arrows, context, and quota. The default stays plain text. ASCII mode does not emit those icons.
+- The git chip appends `stash 2` from `git stash list` when the count is not zero, and only when the git segment is on.
+- `"locale": "zh-CN"` translates the fixed labels. Model names and paths stay unchanged. English remains the default.
+
 ## 0.3.0
 
 - The `full` and `line` presets forecast quota pace from local samples. The chip stays blank until three samples cover ten minutes of the current reset window.
