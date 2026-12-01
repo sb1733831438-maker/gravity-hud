@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- The git chip shows how many tracked files changed, for example `main*3`. A dirty flag with no count still prints `main*`.
+- A quota that resets within 24 hours also shows the local clock time next to the countdown. A longer window stays a countdown only.
+
 ## 0.4.0
 
 - Opt-in `"glyphs": "nerd"` uses Nerd Font marks for the git branch, ahead/behind arrows, context, and quota. The default stays plain text. ASCII mode does not emit those icons.
