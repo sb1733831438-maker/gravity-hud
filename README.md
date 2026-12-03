@@ -11,7 +11,7 @@
 
 A real-time status line for the [Antigravity CLI](https://antigravity.google/docs/cli/statusline/) (`agy`). Two lines by default: what the agent is doing, which model, which repo, and how close you are to the context window and the quota reset. Turn on one more preset when you also want the tool it is running and the checklist it is working through.
 
-**Compatibility:** Tested with agy 1.5.18–1.5.21.
+**Compatibility:** Tested with agy 1.5.18–1.5.22.
 
 ![gravity-hud in a real agy session](assets/demo.gif)
 
@@ -94,7 +94,7 @@ The `full` and `line` presets forecast quota pace from samples gravity-hud store
 
 **How do I remove it?** `gravity-hud uninstall` restores the previous status line.
 
-**Which agy versions?** 1.5.18 through 1.5.21. Newer builds should keep working as long as the status-line JSON stays compatible.
+**Which agy versions?** 1.5.18 through 1.5.22. Newer builds should keep working as long as the status-line JSON stays compatible.
 
 <details>
 <summary>Install details, flags, and the Antigravity plugin</summary>
