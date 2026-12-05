@@ -11,7 +11,7 @@
 
 这是 [Antigravity CLI](https://antigravity.google/docs/cli/statusline/)（`agy`）的实时状态栏。默认两行：代理在做什么、当前模型、所在仓库，以及上下文窗口和配额重置还剩多少。需要看到正在运行的工具和任务清单时，再打开 `full` 预设。
 
-**兼容性：** 已在 agy 1.5.18–1.5.23 上验证。
+**兼容性：** 已在 agy 1.5.18–1.5.24 上验证。
 
 ![gravity-hud 在真实 agy 会话中](assets/demo.gif)
 
@@ -94,7 +94,7 @@ node bin/gravity-hud.js < fixtures/session.json
 
 **怎样卸掉？** `gravity-hud uninstall` 会恢复之前的状态栏。
 
-**支持哪些 agy 版本？** 1.5.18 到 1.5.23。只要状态栏 JSON 仍然兼容，更新的版本也可以继续用。
+**支持哪些 agy 版本？** 1.5.18 到 1.5.24。只要状态栏 JSON 仍然兼容，更新的版本也可以继续用。
 
 <details>
 <summary>安装细节、参数，以及 Antigravity 插件</summary>
