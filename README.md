@@ -54,7 +54,7 @@ Inspired by [claude-hud](https://github.com/jarrodwatts/claude-hud) by Jarrod Wa
 - Agent state, model and effort, project directory, and a live git branch with a `*` when the worktree is dirty.
 - A context bar (used) and a quota bar (remaining) with a reset countdown from `reset_in_seconds` or `reset_time`.
 - On the `full` and `line` presets, a pace chip once local samples cover ten minutes: `pace limit in ~1h20m, before reset`, or `on track, ~12% left`. The default preset stays quiet until you turn `segments.pace` on.
-- Narrow terminals drop lower-priority segments instead of wrapping into a mess. `TERM=dumb` and `--ascii` switch the bars to `#` and `-`.
+- Narrow terminals drop lower-priority segments instead of wrapping into a mess. Width is measured in terminal cells, so CJK labels and emoji fit the same budget, and truncation never splits a grapheme. `TERM=dumb` and `--ascii` switch the bars to `#` and `-`.
 - Optional lines, off in the default preset: the current and recent tools, subagents, and todo progress parsed from the conversation transcript.
 - Transcript parsing is incremental. A small cache remembers the byte offset, so a refresh does not reread the whole log.
 - Zero runtime dependencies beyond Node.js.
@@ -201,6 +201,7 @@ Pace samples live in `cache/pace.json` next to that cache. Each row is a timesta
 
 ## Privacy
 
+- Labels from the payload and transcript are stripped of terminal control sequences before printing, so a branch name or todo title cannot move the cursor, clear the screen, or open a hyperlink.
 - The account `email` on stdin is deleted before rendering and scrubbed if it still appears in the output. There is no option to show it.
 - The process does not open sockets and does not call `fetch`.
 - It does not read `~/.ssh`, cloud credential files, or the keychain. Transcript paths that point at those locations are ignored.

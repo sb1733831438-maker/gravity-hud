@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Width is now measured in terminal cells instead of code points, so zh-CN labels, CJK branch names, and emoji fit narrow terminals without wrapping, and truncation never splits a grapheme cluster.
+- Payload and transcript labels are stripped of terminal control sequences (escape, OSC, newline, bidi overrides) before printing.
+
 ## 0.5.0
 
 - The git chip shows how many tracked files changed, for example `main*3`. A dirty flag with no count still prints `main*`.
