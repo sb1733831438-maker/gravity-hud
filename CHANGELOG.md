@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Invalid JSON no longer half-applies: `uninstall` with an unparseable `settings.json` stops before deleting the installed files (the settings may still point at the launcher), and `install --preset` with an unparseable existing `config.json` stops before changing anything instead of reporting success while the preset was never saved.
+
+- CLI flags accept the equals form (`--preset=line`, `--width=100`), and bad flag use is named instead of silently defaulted: a missing value, a non-numeric `--width`, an unknown preset on any command, or a flag the command does not use (`preview --force`) now exits 1 saying which flag is wrong.
+
+- `--preset line` on the render command now actually renders one row: it swapped only the segment set and left the stacked layout in place, so the one-line preset printed two lines (the preview was correct). A saved line preset likewise yields to `--preset compact`, while an explicit `"layout": "line"` in the config survives a non-line preset flag.
+
+- A detached HEAD reads `HEAD@5251bf5` instead of a branch literally named `HEAD`. The commit id comes from the `.git/HEAD` file, so there is no extra probe, and a real branch is never relabeled.
+
+- The git chip names a deleted upstream (`feature gone`, zh-CN `上游已删`) from the same `git status` read. A merged PR branch whose remote was deleted used to read as fully synced, with no hint the next push has nowhere to go.
+
+- A tool that went to the background (a `schedule` timer, a long command) can now settle: foreground results still pair with the newer calls first, but a terminal step with no foreground call waiting settles the background one instead of leaving it `running` forever and dropping its error. The tools line also marks every running/failed tool in view, not just the newest.
+
+- Subagents are counted by their real status (`1 waiting · 1 failed`), instead of every non-running subagent reading as `done`. Only a known completion status counts as done; an unrecognized status is shown as `other`.
+
+- The git chip names an operation still in progress (`main*1 merge`, `main rebase`, cherry-pick/revert/bisect/am), read from the git state files with no extra probe. A merge whose conflicts are resolved and staged used to look like an ordinary edit.
+
+- The git chip now names unmerged paths separately, for example `main*3 conflict 2`, instead of folding a merge/rebase conflict into the plain dirty count. The count comes from the same `git status` read, so there is no extra probe.
+
+- `doctor` now names config mistakes (invalid JSON, unknown keys or segments with a did-you-mean suggestion, bad preset/theme/locale values) instead of reporting `config ok` while defaults silently take over.
+
+- Narrow terminals now shrink the context/quota meters (shorter bars, no reset countdown, then no bars) before dropping a segment, so the quota percentage survives in a 20-column split instead of vanishing below 40 columns.
+
 - Width is now measured in terminal cells instead of code points, so zh-CN labels, CJK branch names, and emoji fit narrow terminals without wrapping, and truncation never splits a grapheme cluster.
 - Payload and transcript labels are stripped of terminal control sequences (escape, OSC, newline, bidi overrides) before printing.
 

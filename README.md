@@ -44,7 +44,7 @@ Plain text of that same render, colors removed:
 ```text
 ▸ TOOL · Gemini 4 Argon (Medium) · my-project · main* · plan · tasks 1
 ctx █▓░░░░░░░░░░ 14% 149k · week ███████████░ 94% 6d11h · $0.42
-tools ▸ run_command git · grep_search quota · view_file statusline.sh
+tools ▸ run_command git · ▸ grep_search quota · view_file statusline.sh
 sub 1 running · 1 done
 todos 2/5 · Draw the context bar
 ```
@@ -54,8 +54,8 @@ Inspired by [claude-hud](https://github.com/jarrodwatts/claude-hud) by Jarrod Wa
 - Agent state, model and effort, project directory, and a live git branch with a `*` when the worktree is dirty.
 - A context bar (used) and a quota bar (remaining) with a reset countdown from `reset_in_seconds` or `reset_time`.
 - On the `full` and `line` presets, a pace chip once local samples cover ten minutes: `pace limit in ~1h20m, before reset`, or `on track, ~12% left`. The default preset stays quiet until you turn `segments.pace` on.
-- Narrow terminals drop lower-priority segments instead of wrapping into a mess. Width is measured in terminal cells, so CJK labels and emoji fit the same budget, and truncation never splits a grapheme. `TERM=dumb` and `--ascii` switch the bars to `#` and `-`.
-- Optional lines, off in the default preset: the current and recent tools, subagents, and todo progress parsed from the conversation transcript.
+- Narrow terminals drop lower-priority segments instead of wrapping into a mess, and the context/quota meters shrink their bars and drop the reset countdown before either percentage disappears, so a 20-column split still shows both numbers. Width is measured in terminal cells, so CJK labels and emoji fit the same budget, and truncation never splits a grapheme. `TERM=dumb` and `--ascii` switch the bars to `#` and `-`.
+- Optional lines, off in the default preset: the current and recent tools, subagents, and todo progress parsed from the conversation transcript. Subagents are counted by their real status (`running`, `waiting`, `failed`, `stopped`, `done`); only a known completion status reads as done. A tool that went to the background (a timer, a long command) stays marked running behind newer calls and settles when its own result arrives, instead of showing as running forever.
 - Transcript parsing is incremental. A small cache remembers the byte offset, so a refresh does not reread the whole log.
 - Zero runtime dependencies beyond Node.js.
 - Missing or unknown JSON fields degrade to a dash or a short label. The process still prints a line and exits 0, so `agy` does not disable it after repeated failures.
@@ -67,6 +67,8 @@ node bin/gravity-hud.js preview
 node bin/gravity-hud.js preview --preset full --width 96
 node bin/gravity-hud.js < fixtures/session.json
 ```
+
+Flags take `--preset line` or `--preset=line` (likewise `--width`). A missing or malformed value, an unknown preset, or a flag the command does not use is an error naming the flag, instead of silently rendering with a substituted default.
 
 ## Comparison
 
@@ -88,7 +90,7 @@ The `full` and `line` presets forecast quota pace from samples gravity-hud store
 
 **What does the default show?** Model, project, git branch (with `*` when dirty, and `↑`/`↓` when the branch is ahead or behind), context used, and quota remaining with a reset countdown.
 
-**How do I see tools, todos, cost, and quota pace?** `gravity-hud install --preset full`, or set `"preset": "full"` in the config file. `"preset": "line"` keeps the same facts on one row and shortens the pace chip to `~1h20m` or `~12% left`. The full preset also shows how long the transcript has been open. Pace stays blank until the local samples cover ten minutes. `"segments": { "pace": false }` turns it off.
+**How do I see tools, todos, cost, and quota pace?** `gravity-hud install --preset full`, or set `"preset": "full"` in the config file. `"preset": "line"` (or `--preset line` on the render command) keeps the same facts on one row and shortens the pace chip to `~1h20m` or `~12% left`. The full preset also shows how long the transcript has been open. Pace stays blank until the local samples cover ten minutes. `"segments": { "pace": false }` turns it off.
 
 **Does it phone home or print my email?** No network calls, and the account email from agy is never printed.
 
@@ -125,7 +127,7 @@ node bin/gravity-hud.js install --force    # replace a different status line com
 node bin/gravity-hud.js uninstall          # restore the previous statusLine value
 ```
 
-`install` will not replace an existing `statusLine.command` that is not gravity-hud unless you pass `--force`. Invalid JSON is left untouched. The new file is written in one rename and, on Unix, mode `0600`. Up to five timestamped backups are kept next to `settings.json`.
+`install` will not replace an existing `statusLine.command` that is not gravity-hud unless you pass `--force`. Invalid JSON is left untouched: `uninstall` stops before deleting anything when `settings.json` does not parse (it may still point at the launcher), and `install --preset` stops before changing anything when the existing `config.json` does not parse, instead of reporting success while the preset was never saved. The new file is written in one rename and, on Unix, mode `0600`. Up to five timestamped backups are kept next to `settings.json`.
 
 Plugin install places the files and a `/gravity-hud` skill. The [plugin manifest](https://antigravity.google/docs/build-plugins/) has no status-line field, so it does not edit `settings.json` by itself:
 
@@ -140,7 +142,7 @@ You can also point `/statusline` at the launcher yourself:
 /statusline ~/.gemini/antigravity-cli/gravity-hud/statusline.sh
 ```
 
-`node bin/gravity-hud.js doctor` reports whether the status line is configured. It does not print the command string or any session field.
+`node bin/gravity-hud.js doctor` reports whether the status line is configured, and names config mistakes (invalid JSON, unknown keys or segments, bad preset/theme/locale values) that would otherwise fall back to defaults silently. It does not print the command string or any session field.
 
 </details>
 
@@ -179,7 +181,7 @@ Themes are `gravity` (default), `dawn`, `ember`, and `mono`. They use the 16-col
 
 Individual segment flags still win over the preset. Set `"tools": true` on `compact` if you only want the tool line.
 
-`"glyphs": "nerd"` swaps the git branch mark, the ahead/behind arrows, and the context and quota marks for Nerd Font icons (the git branch icon is the one in [Starship's nerd-font preset](https://github.com/starship/starship/blob/master/docs/public/presets/toml/nerd-font-symbols.toml)). The default is plain text, so an existing config does not change. `"glyphs": "auto"` uses those icons only when `NERD_FONT=1`. ASCII mode and `TERM=dumb` stay on the plain marks. A git segment also appends `stash 2` when `git stash list` is not empty, and hides it at zero. The same status read counts changed tracked files, so a dirty branch reads `main*3` instead of `main*` when three paths changed. A quota that resets within 24 hours also shows the local clock time, for example `2m 18:33`. A weekly countdown stays `6d11h`.
+`"glyphs": "nerd"` swaps the git branch mark, the ahead/behind arrows, and the context and quota marks for Nerd Font icons (the git branch icon is the one in [Starship's nerd-font preset](https://github.com/starship/starship/blob/master/docs/public/presets/toml/nerd-font-symbols.toml)). The default is plain text, so an existing config does not change. `"glyphs": "auto"` uses those icons only when `NERD_FONT=1`. ASCII mode and `TERM=dumb` stay on the plain marks. A git segment also appends `stash 2` when `git stash list` is not empty, and hides it at zero. The same status read counts changed tracked files, so a dirty branch reads `main*3` instead of `main*` when three paths changed. Unmerged paths from a merge, rebase, or cherry-pick are named separately (`main*3 conflict 2`) rather than folded into that count. An operation still in progress is named too (`main*1 merge`, `main rebase`), read from the git state files, so a merge whose conflicts are resolved and staged no longer looks like an ordinary edit. A branch whose upstream was deleted — the usual end of a merged PR branch — reads `feature gone` instead of looking fully synced. A detached HEAD reads `HEAD@5251bf5` (the short commit id from `.git/HEAD`) instead of a branch literally named `HEAD`, so it is clear new commits belong to no branch. A quota that resets within 24 hours also shows the local clock time, for example `2m 18:33`. A weekly countdown stays `6d11h`.
 
 `"locale": "zh-CN"` translates the fixed labels (`READY`, `ctx`, `quota`, and the other short words). Model names, paths, and branch names stay as agy sent them. Omit `locale` and the labels stay English.
 

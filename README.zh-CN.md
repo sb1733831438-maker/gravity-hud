@@ -44,7 +44,7 @@ node bin/gravity-hud.js install
 ```text
 ▸ TOOL · Gemini 4 Argon (Medium) · my-project · main* · plan · tasks 1
 ctx █▓░░░░░░░░░░ 14% 149k · week ███████████░ 94% 6d11h · $0.42
-tools ▸ run_command git · grep_search quota · view_file statusline.sh
+tools ▸ run_command git · ▸ grep_search quota · view_file statusline.sh
 sub 1 running · 1 done
 todos 2/5 · Draw the context bar
 ```
@@ -54,8 +54,8 @@ todos 2/5 · Draw the context bar
 - 代理状态、模型与 effort、项目目录，以及本地 git 分支。工作区有未提交改动时，分支名后带 `*`。
 - 上下文条（已用）和配额条（剩余），重置倒计时来自 `reset_in_seconds` 或 `reset_time`。
 - `full` 和 `line` 预设在本地样本覆盖十分钟后显示节奏：`pace limit in ~1h20m, before reset`，或 `on track, ~12% left`。默认预设保持安静，除非把 `segments.pace` 打开。
-- 窄终端会丢掉低优先级片段，而不是把一行拆乱。宽度按终端格计算，中文标签和 emoji 与英文共用同一预算，截断不会拆开字素。`TERM=dumb` 或 `--ascii` 时进度条改为 `#` 和 `-`。
-- 可选行在默认预设中关闭：当前与最近的工具、子代理，以及从会话 transcript 解析出的待办进度。
+- 窄终端会丢掉低优先级片段，而不是把一行拆乱；上下文/配额仪表会先缩短进度条、去掉重置倒计时，再考虑去掉条本身，20 列的分屏里两个百分比都还在。宽度按终端格计算，中文标签和 emoji 与英文共用同一预算，截断不会拆开字素。`TERM=dumb` 或 `--ascii` 时进度条改为 `#` 和 `-`。
+- 可选行在默认预设中关闭：当前与最近的工具、子代理，以及从会话 transcript 解析出的待办进度。子代理按真实状态计数（进行中、等待中、失败、已停、完成），只有明确的完成状态才算完成。转入后台的工具（定时器、长命令）在更新的调用之后仍标记为运行中，自己的结果到达时才结算，不会永远显示运行中。
 - transcript 按增量解析。缓存记下文件偏移，刷新时不必重读整份日志。
 - 除 Node.js 之外没有运行时依赖。
 - JSON 缺字段或类型不明时，显示短横线或简短标签。进程仍然打印一行并以 0 退出，避免 `agy` 在连续失败后停用状态栏。
@@ -67,6 +67,8 @@ node bin/gravity-hud.js preview
 node bin/gravity-hud.js preview --preset full --width 96
 node bin/gravity-hud.js < fixtures/session.json
 ```
+
+参数可以写 `--preset line`，也可以写 `--preset=line`（`--width` 同理）。值缺失或写错、preset 不存在、或把某个命令用不上的参数传给它，都会报错并指出是哪个参数，不再悄悄换成默认值照常输出。
 
 ## 比较
 
@@ -88,7 +90,7 @@ node bin/gravity-hud.js < fixtures/session.json
 
 **默认显示什么？** 模型、项目、git 分支（有未提交改动时带 `*`，领先或落后上游时带 `↑` / `↓`）、已用上下文，以及剩余配额和重置倒计时。
 
-**怎样看到工具、待办、费用和配额节奏？** 运行 `gravity-hud install --preset full`，或在配置里把 `"preset"` 设为 `full`。`"preset": "line"` 把同样的信息放在一行，并把节奏收成 `~1h20m` 或 `~12% left`。`full` 还会显示 transcript 已经打开了多久。样本不足十分钟时，节奏一栏留空。`"segments": { "pace": false }` 可以关掉它。
+**怎样看到工具、待办、费用和配额节奏？** 运行 `gravity-hud install --preset full`，或在配置里把 `"preset"` 设为 `full`。`"preset": "line"`（或渲染命令的 `--preset line`）把同样的信息放在一行，并把节奏收成 `~1h20m` 或 `~12% left`。`full` 还会显示 transcript 已经打开了多久。样本不足十分钟时，节奏一栏留空。`"segments": { "pace": false }` 可以关掉它。
 
 **会联网或打印邮箱吗？** 不联网，也不打印 agy 提供的账户邮箱。
 
@@ -125,7 +127,7 @@ node bin/gravity-hud.js install --force    # 替换另一套状态栏命令
 node bin/gravity-hud.js uninstall          # 恢复之前的 statusLine
 ```
 
-如果现有的 `statusLine.command` 不是 gravity-hud，不带 `--force` 就不会改它。JSON 无法解析时，文件保持原样。写入通过一次重命名完成；在 Unix 上权限为 `0600`。`settings.json` 旁边最多保留五份带时间戳的备份。
+如果现有的 `statusLine.command` 不是 gravity-hud，不带 `--force` 就不会改它。JSON 无法解析时不做任何改动：`settings.json` 解析不了时 `uninstall` 在删除任何文件前停手（它可能仍指向启动脚本）；已有 `config.json` 解析不了时 `install --preset` 也在改动前停手，不会一边报成功、一边 preset 根本没存进去。写入通过一次重命名完成；在 Unix 上权限为 `0600`。`settings.json` 旁边最多保留五份带时间戳的备份。
 
 插件安装会放上文件和 `/gravity-hud` 技能。[插件清单](https://antigravity.google/docs/build-plugins/)没有状态栏字段，所以它本身不会改 `settings.json`：
 
@@ -140,7 +142,7 @@ node ~/.gemini/config/plugins/gravity-hud/bin/gravity-hud.js install
 /statusline ~/.gemini/antigravity-cli/gravity-hud/statusline.sh
 ```
 
-`node bin/gravity-hud.js doctor` 只说明状态栏是否已配置。它不打印命令字符串，也不打印任何会话字段。
+`node bin/gravity-hud.js doctor` 说明状态栏是否已配置，并指出配置错误（JSON 损坏、未知键或 segment、preset/theme/locale 取值不对）——这些错误原本会静默回落到默认值。它不打印命令字符串，也不打印任何会话字段。
 
 </details>
 
@@ -179,7 +181,7 @@ node ~/.gemini/config/plugins/gravity-hud/bin/gravity-hud.js install
 
 单独的片段开关仍然优先于预设。只想在 `compact` 上多看一行工具时，把 `"tools"` 设为 `true`。
 
-`"glyphs": "nerd"` 把 git 分支标记、领先/落后箭头，以及上下文和配额标记换成 Nerd Font 图标（分支图标与 [Starship 的 nerd-font 预设](https://github.com/starship/starship/blob/master/docs/public/presets/toml/nerd-font-symbols.toml) 相同）。默认仍是纯文本，所以已有配置不会变。`"glyphs": "auto"` 只在 `NERD_FONT=1` 时用这些图标。ASCII 模式和 `TERM=dumb` 继续用原来的符号。git 片段在 `git stash list` 非空时追加 `stash 2` 这样的计数，为零则不显示。同一次 `git status` 会数已跟踪的改动文件，所以三条改动显示为 `main*3`，而不是只有 `main*`。24 小时内重置的配额还会附上本地钟点，例如 `2m 18:33`。按周的倒计时仍是 `6d11h`。
+`"glyphs": "nerd"` 把 git 分支标记、领先/落后箭头，以及上下文和配额标记换成 Nerd Font 图标（分支图标与 [Starship 的 nerd-font 预设](https://github.com/starship/starship/blob/master/docs/public/presets/toml/nerd-font-symbols.toml) 相同）。默认仍是纯文本，所以已有配置不会变。`"glyphs": "auto"` 只在 `NERD_FONT=1` 时用这些图标。ASCII 模式和 `TERM=dumb` 继续用原来的符号。git 片段在 `git stash list` 非空时追加 `stash 2` 这样的计数，为零则不显示。同一次 `git status` 会数已跟踪的改动文件，所以三条改动显示为 `main*3`，而不是只有 `main*`。合并、变基或 cherry-pick 留下的未合并路径会单独标出（`main*3 冲突 2`，英文标签为 `conflict`），不混进普通改动计数。进行中的操作也会标出（`main*1 合并中`、`main 变基中`），状态读自 git 状态文件，所以冲突已解决并暂存的合并不会再伪装成普通改动。上游分支已被删除时（PR 合并后删分支的常态）显示 `feature 上游已删`，不再看起来像已完全同步。分离 HEAD 显示为 `HEAD@5251bf5`（短提交哈希读自 `.git/HEAD`），而不是一条名叫 `HEAD` 的分支，新提交不属于任何分支一目了然。24 小时内重置的配额还会附上本地钟点，例如 `2m 18:33`。按周的倒计时仍是 `6d11h`。
 
 `"locale": "zh-CN"` 只翻译固定标签（`READY`、`ctx`、`quota` 以及其他短词）。模型名、路径和分支名保持 agy 传来的原文。不写 `locale` 时标签仍是英文。
 
