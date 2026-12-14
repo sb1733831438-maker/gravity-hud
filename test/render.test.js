@@ -121,6 +121,28 @@ test('empty session prints a status line', () => {
   assert.match(text, /quota —/);
 });
 
+test('narrow terminals shrink the meters before dropping the quota', () => {
+  const session = parsedSession();
+  const renderAt = (width) => stripAnsi(renderHud({
+    session: { ...session, terminal_width: width },
+    config: resolveConfig({ preset: 'compact', color: false }),
+    git: { kind: 'git', branch: 'main', dirty: true },
+    env: {},
+    now: Date.parse('2026-07-01T00:00:00Z'),
+  }));
+  // 32 columns: both bars survive, only the reset countdown goes.
+  const at32 = renderAt(32);
+  assert.match(at32, /ctx .*14%/);
+  assert.match(at32, /week .*94%/);
+  assert.doesNotMatch(at32, /6d11h/);
+  // 20 columns: the bars go, both percentages stay.
+  const at20 = renderAt(20);
+  assert.match(at20, /ctx 14%/);
+  assert.match(at20, /week 94%/);
+  // Roomy terminals keep the countdown.
+  assert.match(renderAt(80), /6d11h/);
+});
+
 test('lines stay within the terminal width', () => {
   const session = parsedSession();
   for (const width of [20, 30, 40, 55, 80, 100, 140]) {
@@ -381,4 +403,43 @@ test('corrupt config falls back and still renders', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('subagents that failed or are still queued are not counted as done', () => {
+  const render = (subagents, locale) => stripAnsi(renderHud({
+    session: { terminal_width: 160, agent_state: 'idle', subagents },
+    config: resolveConfig({ preset: 'full', color: false, ...(locale ? { locale } : {}) }),
+    env: {},
+  }));
+  const mixed = render([
+    { status: 'running' },
+    { status: 'pending' },
+    { status: 'failed' },
+    { status: 'cancelled' },
+    { status: 'completed' },
+    { status: 'sideways' },
+    {},
+  ]);
+  assert.match(mixed, /sub 1 running · 1 waiting · 1 failed · 1 stopped · 1 done · 2 other/);
+  assert.match(render([{ status: 'error', role: 'reviewer' }]), /sub 1 failed · reviewer/);
+  assert.doesNotMatch(render([{ status: 'queued' }]), /done/);
+  assert.match(render([{ status: 'failed' }, { status: 'pending' }], 'zh-CN'), /子代理 1 等待中 · 1 失败/);
+});
+
+test('tools line marks a running or failed tool even when it is not the newest', () => {
+  const text = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ preset: 'full', color: false }),
+    transcript: {
+      tools: [
+        { name: 'run_command', target: 'npm', status: 'running' },
+        { name: 'grep_search', target: 'quota', status: 'error' },
+        { name: 'view_file', target: 'app.js', status: 'done' },
+      ],
+      todos: { items: [] },
+      task: { name: '', status: '' },
+    },
+    env: {},
+  }));
+  assert.match(text, /tools view_file app\.js · ! grep_search quota · ▸ run_command npm/);
 });

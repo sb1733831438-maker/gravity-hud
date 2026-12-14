@@ -101,6 +101,42 @@ test('tool calls pair with the following result step', () => {
   assert.equal(state.tools[1].status, 'error');
 });
 
+test('a RUNNING step does not settle the tool; the later result does', () => {
+  const state = emptyTranscript();
+  reduceRecord(state, {
+    type: 'PLANNER_RESPONSE',
+    tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm test' } }],
+  });
+  reduceRecord(state, { type: 'GENERIC', status: 'RUNNING' });
+  assert.equal(state.tools[0].status, 'running');
+  assert.equal(state.tools[0].background, true);
+  assert.equal(state.tools[0].settled, false);
+  reduceRecord(state, { type: 'GENERIC', status: 'DONE' });
+  assert.equal(state.tools[0].status, 'done');
+  assert.equal(state.tools[0].settled, true);
+});
+
+test('foreground results skip a backgrounded tool, which settles last', () => {
+  const state = emptyTranscript();
+  reduceRecord(state, {
+    type: 'PLANNER_RESPONSE',
+    tool_calls: [{ name: 'schedule', args: { DurationSeconds: 60 } }],
+  });
+  reduceRecord(state, { type: 'GENERIC', status: 'RUNNING' });
+  reduceRecord(state, {
+    type: 'PLANNER_RESPONSE',
+    tool_calls: [{ name: 'view_file', args: { AbsolutePath: '/repo/app.js' } }],
+  });
+  // This ERROR is the foreground call's; the timer is still running.
+  reduceRecord(state, { type: 'GENERIC', status: 'ERROR' });
+  assert.equal(state.tools[0].status, 'running');
+  assert.equal(state.tools[1].status, 'error');
+  // With no foreground call waiting, a terminal step settles the timer.
+  reduceRecord(state, { type: 'GENERIC', status: 'DONE' });
+  assert.equal(state.tools[0].status, 'done');
+  assert.equal(state.tools[0].settled, true);
+});
+
 test('task_boundary updates the current task and is not a tool chip', () => {
   const state = emptyTranscript();
   reduceRecord(state, {

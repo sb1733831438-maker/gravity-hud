@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -92,6 +92,34 @@ test('render --preset full uses the antigravity-cli transcript', () => {
   }
 });
 
+test('render --preset line is one row, and a saved line preset yields to --preset compact', () => {
+  const { home, env } = isolatedEnv();
+  const lines = (result) => result.stdout.trim().split(/\r?\n/).filter(Boolean);
+  try {
+    const line = run(['--preset', 'line', '--no-color'], { input: session, env });
+    assert.equal(line.status, 0, line.stderr);
+    assert.equal(lines(line).length, 1, line.stdout);
+    assert.match(line.stdout, /ctx .*14%/);
+    assert.match(line.stdout, /week .*94%/);
+
+    const configDir = env.GRAVITY_HUD_CONFIG_DIR;
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ preset: 'line' }));
+    const saved = run(['--no-color'], { input: session, env });
+    assert.equal(lines(saved).length, 1, saved.stdout);
+    const compact = run(['--preset', 'compact', '--no-color'], { input: session, env });
+    assert.equal(lines(compact).length, 2, compact.stdout);
+
+    // An explicit layout is a separate choice from the preset: a non-line
+    // preset flag must not silently stack it back up.
+    writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ preset: 'compact', layout: 'line' }));
+    const full = run(['--preset', 'full', '--no-color'], { input: session, env });
+    assert.equal(lines(full).length, 1, full.stdout);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('install previews a sample and tells you how to uninstall', () => {
   const { home, env } = isolatedEnv();
   try {
@@ -115,6 +143,38 @@ test('broken stdin still prints a line and exits 0', () => {
     const result = run([], { input: '{', env });
     assert.equal(result.status, 0);
     assert.match(result.stdout, /READY|gravity-hud/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('equals-form flags work, and bad flag values are named instead of defaulted', () => {
+  const { home, env } = isolatedEnv();
+  try {
+    const line = run(['preview', '--preset=line', '--width=100', '--no-color'], { env });
+    assert.equal(line.status, 0, line.stderr);
+    assert.equal(line.stdout.trim().split(/\r?\n/).filter(Boolean).length, 1, line.stdout);
+
+    // Each of these used to exit 0 on a silently substituted default (or
+    // swallow a flag the command does not use), so the output looked like
+    // success while doing something other than what was typed.
+    const bad = [
+      [['preview', '--preset'], /--preset needs a value/],
+      [['preview', '--preset='], /--preset needs a value/],
+      [['--preset', '--no-color'], /--preset needs a value/],
+      [['preview', '--width', 'abc'], /--width must be a positive whole number/],
+      [['preview', '--width=0'], /--width must be a positive whole number/],
+      [['preview', '--width', '40.5'], /--width must be a positive whole number/],
+      [['doctor', '--preset', 'bogus'], /unknown preset "bogus"/],
+      [['preview', '--force'], /--force does not apply to "preview"/],
+      [['uninstall', '--preset', 'full', '--dry-run'], /--preset does not apply to "uninstall"/],
+      [['install', '--width', '80', '--dry-run'], /--width does not apply to "install"/],
+    ];
+    for (const [args, pattern] of bad) {
+      const result = run(args, { input: '{}', env });
+      assert.equal(result.status, 1, `${args.join(' ')}: ${result.stdout} ${result.stderr}`);
+      assert.match(result.stderr, pattern, args.join(' '));
+    }
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
