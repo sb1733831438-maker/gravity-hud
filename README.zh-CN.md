@@ -84,7 +84,7 @@ node bin/gravity-hud.js < fixtures/session.json
 | 安装 | `npx github:sb1733831438-maker/gravity-hud install` | `npx agy-powerline` | `agy plugin install` | 插件压缩包 | `install.sh` / `install.ps1` 修改 `settings.json` |
 | 网络 | 从不访问 | 项目说明中称没有 | 状态栏本身不需要 | 可以通过 `agy` 刷新配额 | 不上传会话载荷 |
 
-`full` 和 `line` 预设会根据 gravity-hud 自己记下的样本预测配额节奏，因为 agy 不提供用量历史。当前重置窗口里凑不满三个、跨度不到十分钟的样本时，不显示任何数字。算法是 [ccusage](https://github.com/ccusage/ccusage) 的 blocks 和 [agy-powerline](https://github.com/wassim-azi/agy-powerline) 的 `formatQuotaForecast` 所用的直线消耗率（均为 MIT）：用量除以经过的时间，再和重置时刻比较。[Claude Code Usage Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)（MIT）是「近期速率还不够就先不报数字」这条规则的另一个来源。详见 [NOTICE](NOTICE)。本项目仍从会话 transcript 读取工具和待办。[Weby Homelab 的状态栏](https://github.com/weby-homelab/antigravity-cli-statusline)是另一套 Bash 与 PowerShell 渲染器，带主机指标和按宽度打包的行。
+`full` 和 `line` 预设会根据 gravity-hud 自己记下的样本预测配额节奏，因为 agy 不提供用量历史。当前重置窗口里凑不满三个、跨度不到十分钟的样本时，不显示任何数字。预测挂在它所依据的那个配额后面；该配额不在当前展示之列时，预测单独带自己的标签显示，不会挂到另一个配额的百分比后面。算法是 [ccusage](https://github.com/ccusage/ccusage) 的 blocks 和 [agy-powerline](https://github.com/wassim-azi/agy-powerline) 的 `formatQuotaForecast` 所用的直线消耗率（均为 MIT）：用量除以经过的时间，再和重置时刻比较。[Claude Code Usage Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)（MIT）是「近期速率还不够就先不报数字」这条规则的另一个来源。详见 [NOTICE](NOTICE)。本项目仍从会话 transcript 读取工具和待办。[Weby Homelab 的状态栏](https://github.com/weby-homelab/antigravity-cli-statusline)是另一套 Bash 与 PowerShell 渲染器，带主机指标和按宽度打包的行。
 
 ## 常见问题
 
@@ -127,7 +127,7 @@ node bin/gravity-hud.js install --force    # 替换另一套状态栏命令
 node bin/gravity-hud.js uninstall          # 恢复之前的 statusLine
 ```
 
-如果现有的 `statusLine.command` 不是 gravity-hud，不带 `--force` 就不会改它。JSON 无法解析时不做任何改动：`settings.json` 解析不了时 `uninstall` 在删除任何文件前停手（它可能仍指向启动脚本）；已有 `config.json` 解析不了时 `install --preset` 也在改动前停手，不会一边报成功、一边 preset 根本没存进去。写入通过一次重命名完成；在 Unix 上权限为 `0600`。`settings.json` 旁边最多保留五份带时间戳的备份。
+如果现有的 `statusLine.command` 不是 gravity-hud，不带 `--force` 就不会改它。JSON 无法解析时不做任何改动：`settings.json` 解析不了时 `uninstall` 在删除任何文件前停手（它可能仍指向启动脚本）；已有 `config.json` 解析不了时 `install --preset` 也在改动前停手，不会一边报成功、一边 preset 根本没存进去。写入通过一次重命名完成；在 Unix 上权限为 `0600`。从已安装副本本身重跑 `install`（比如改 preset）也安全：运行时文件先暂存再换入，不会先删掉自己。`settings.json` 旁边最多保留五份带时间戳的备份，权限一律 `0600`，哪怕原文件更宽松（旧版本留下的宽松备份会在下次 install/uninstall 时收紧）。
 
 插件安装会放上文件和 `/gravity-hud` 技能。[插件清单](https://antigravity.google/docs/build-plugins/)没有状态栏字段，所以它本身不会改 `settings.json`：
 
@@ -142,7 +142,7 @@ node ~/.gemini/config/plugins/gravity-hud/bin/gravity-hud.js install
 /statusline ~/.gemini/antigravity-cli/gravity-hud/statusline.sh
 ```
 
-`node bin/gravity-hud.js doctor` 说明状态栏是否已配置，并指出配置错误（JSON 损坏、未知键或 segment、preset/theme/locale 取值不对）——这些错误原本会静默回落到默认值。它不打印命令字符串，也不打印任何会话字段。
+`node bin/gravity-hud.js doctor` 说明状态栏是否已配置，并指出配置错误（JSON 损坏、未知键或 segment、preset/theme/locale 取值不对、超出范围的 `barWidth`/`gitTimeoutMs`、不是 ANSI 色号字符串的颜色覆盖）——这些错误原本会静默回落到默认值、被钳制或被忽略。它还会指出 settings 命令指向的 launcher 已不存在（或在自定义路径）、以及 launcher 缺失、不是文件或不可执行，而不是把这些状态报成正常。它不打印命令字符串，也不打印任何会话字段。
 
 </details>
 
@@ -181,7 +181,7 @@ node ~/.gemini/config/plugins/gravity-hud/bin/gravity-hud.js install
 
 单独的片段开关仍然优先于预设。只想在 `compact` 上多看一行工具时，把 `"tools"` 设为 `true`。
 
-`"glyphs": "nerd"` 把 git 分支标记、领先/落后箭头，以及上下文和配额标记换成 Nerd Font 图标（分支图标与 [Starship 的 nerd-font 预设](https://github.com/starship/starship/blob/master/docs/public/presets/toml/nerd-font-symbols.toml) 相同）。默认仍是纯文本，所以已有配置不会变。`"glyphs": "auto"` 只在 `NERD_FONT=1` 时用这些图标。ASCII 模式和 `TERM=dumb` 继续用原来的符号。git 片段在 `git stash list` 非空时追加 `stash 2` 这样的计数，为零则不显示。同一次 `git status` 会数已跟踪的改动文件，所以三条改动显示为 `main*3`，而不是只有 `main*`。合并、变基或 cherry-pick 留下的未合并路径会单独标出（`main*3 冲突 2`，英文标签为 `conflict`），不混进普通改动计数。进行中的操作也会标出（`main*1 合并中`、`main 变基中`），状态读自 git 状态文件，所以冲突已解决并暂存的合并不会再伪装成普通改动。上游分支已被删除时（PR 合并后删分支的常态）显示 `feature 上游已删`，不再看起来像已完全同步。分离 HEAD 显示为 `HEAD@5251bf5`（短提交哈希读自 `.git/HEAD`），而不是一条名叫 `HEAD` 的分支，新提交不属于任何分支一目了然。24 小时内重置的配额还会附上本地钟点，例如 `2m 18:33`。按周的倒计时仍是 `6d11h`。
+`"glyphs": "nerd"` 把 git 分支标记、领先/落后箭头，以及上下文和配额标记换成 Nerd Font 图标（分支图标与 [Starship 的 nerd-font 预设](https://github.com/starship/starship/blob/master/docs/public/presets/toml/nerd-font-symbols.toml) 相同）。默认仍是纯文本，所以已有配置不会变。`"glyphs": "auto"` 只在 `NERD_FONT=1` 时用这些图标。ASCII 模式和 `TERM=dumb` 继续用原来的符号。git 片段在 `git stash list` 非空时追加 `stash 2` 这样的计数，为零则不显示。同一次 `git status` 会数已跟踪的改动文件，所以三条改动显示为 `main*3`，而不是只有 `main*`。合并、变基或 cherry-pick 留下的未合并路径会单独标出（`main*3 冲突 2`，英文标签为 `conflict`），不混进普通改动计数；已暂存的路径也单独标出（`main*2 已暂存 1`，英文标签为 `staged`），下一次提交会包含什么不再和纯工作区改动长得一样。未跟踪路径同样标出（`main*2 未跟踪 2`，英文标签为 `untracked`，新建目录计一条），只有 agent 新建文件的仓库不再显示为干净。进行中的操作也会标出（`main*1 合并中`、`main 变基中`），状态读自 git 状态文件，所以冲突已解决并暂存的合并不会再伪装成普通改动。上游分支已被删除时（PR 合并后删分支的常态）显示 `feature 上游已删`，不再看起来像已完全同步。分离 HEAD 显示为 `HEAD@5251bf5`（短提交哈希读自 `.git/HEAD`），而不是一条名叫 `HEAD` 的分支，新提交不属于任何分支一目了然。你自己的 git 配置也改不了芯片的读数：状态读取会覆盖 `color.status=always` 与 `status.aheadBehind=false`，分支和领先/落后计数照常可读。24 小时内重置的配额还会附上本地钟点，例如 `2m 18:33`。按周的倒计时仍是 `6d11h`。
 
 `"locale": "zh-CN"` 只翻译固定标签（`READY`、`ctx`、`quota` 以及其他短词）。模型名、路径和分支名保持 agy 传来的原文。不写 `locale` 时标签仍是英文。
 
@@ -197,7 +197,7 @@ agy 1.5.18 的清单来自最近一次 `update_steps`。`steps` 是 JSON 字符�
 
 标记沿用任务文件的写法：`[ ]` 未开始，`[/]` 进行中，`[x]` 完成。普通源码文件里的勾选框会被忽略。工具标签只显示文件名或程序名，不显示完整命令行。
 
-缓存是配置目录下的一份小 JSON，只保存文件偏移和这些短标签。首次读取超过 1.5 MB 的文件时只扫尾部 512 KB，免得一次刷新太慢；之后的追加内容从保存的偏移继续读。
+缓存是配置目录下的一份小 JSON，在 Unix 上文件模式为 `0600`（旧版本留下的松权限缓存会在下次命中时收紧，符号链接指向的缓存文件既不读也不写穿）。它保存 transcript 路径、文件偏移和这些短标签。首次读取超过 1.5 MB 的文件时只扫尾部 512 KB，免得一次刷新太慢；之后的追加内容从保存的偏移继续读。
 
 节奏样本在旁边的 `cache/pace.json`。每一行只有时间戳、剩余百分比和该配额桶的重置时间。每个桶最多 48 行，在 Unix 上文件模式为 `0600`，大约每 30 秒才重写一次。进入新的重置窗口后，旧行会被丢掉。预览渲染不会写这个文件。
 
@@ -205,6 +205,7 @@ agy 1.5.18 的清单来自最近一次 `update_steps`。`steps` 是 JSON 字符�
 
 - 载荷与 transcript 里的标签在打印前会去掉终端控制序列，分支名或待办标题无法移动光标、清屏或打开超链接。
 - stdin 里的账户 `email` 会在渲染前删除；如果它仍然出现在输出里，也会被抹掉。没有开关可以把它显示出来。
+- 工具标签不会显示签名 URL 的查询串，也不会显示命令开头的环境变量赋值（`VAR=value`、PowerShell 的 `$env:VAR=value`、`export`/`set VAR=value && …`）：`read_url_content` 只显示文件名、页面 slug 或主机名，`API_KEY=... npm test` 只显示 `npm`。旧版本缓存里已有的这类标签会在加载时被 scrub 掉。
 - 进程不打开网络连接，也不调用 `fetch`。
 - 不读取 `~/.ssh`、云凭证文件或系统钥匙串。指向这些位置的 transcript 路径会被忽略。
 - 不会上传任何内容。配置、缓存和安装副本都留在用户主目录里。

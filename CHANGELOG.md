@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- The pace forecast now names the quota it belongs to. It used to print after whichever quota sorted first (least remaining), even when that quota sent no reset time and the forecast came from another pool — a weekly run-out read as if the daily pool were about to exhaust. The forecast attaches to its own quota, and when that quota is not among the ones shown it stands alone under its label (`week pace limit in ~1h20m`).
+
+- Settings backups are now private: a plain copy inherited the source mode, so a `0644` `settings.json` left up to five equally readable backups beside the `0600` file install writes. Backups are written through the atomic `0600` path, older loose backups are tightened on the next install or uninstall, and a symlink planted at an atomic-write temp path (settings, config, pace cache) is removed instead of written through.
+
+- The transcript cache is now private: it holds the transcript path, todo titles, task names, and tool targets, but landed with the process umask (`0644` on a typical Unix setup) while the pace cache was already `0600`. New caches are written `0600`, a looser cache from an older version is tightened on the next hit instead of waiting for an append, and a symlinked cache file is neither read nor written through.
+
+- Re-running `install` from the installed copy itself (for example `gravity-hud install --preset full` to change preset) no longer destroys the install: the runtime directories are staged beside their targets and swapped in, instead of being deleted before the copy — with root and destination the same tree, the delete removed the source and the copy failed, leaving no `lib/`. A failed copy now also leaves the previous runtime intact.
+
+- The git chip no longer breaks under the user's own git config: `color.status=always` injected escape sequences into the branch, ahead count, and XY codes the chip parses, and `status.aheadBehind=false` collapsed ahead/behind into `[different]`. The status read now overrides both, and the parser strips escapes defensively.
+
+- `doctor` no longer calls a dead install healthy: a settings command pointing at a launcher path that no longer exists reads `settings gravity-hud (command target missing)` (a working custom path is named as custom), and the launcher line distinguishes `missing`, `not a file`, and `not executable` from `ok`. Both used to pass on name/existence alone while agy ran a dead path or a file without its executable bit.
+
+- The git chip names untracked paths (`main*2 untracked 2`, zh-CN `未跟踪`, a new directory counting once) from the same `git status` read. The read used `-uno`, so a tree whose only change was files the agent just created rendered as clean.
+
+- The git chip names staged paths (`main*2 staged 1`, zh-CN `已暂存`) from the index column of the same `git status` read. A change already staged for the next commit used to look identical to a worktree-only edit; unmerged paths still count as conflicts, not staged.
+
+- Tool chips no longer leak secrets from their target: a signed URL's query string (`report.pdf?token=...`), an opaque share-token path segment, URL userinfo, and a command's leading `VAR=value` assignments (`API_KEY=... npm test` showed the assignment) are stripped before the target is printed or written to the transcript cache. `read_url_content` shows a file name, a page slug, or the host; a wrapped command (`env FOO=bar python3`, `sudo -u root systemctl`) names the real program. Cached targets from older versions are scrubbed of those shapes on load. The PowerShell/Nushell spellings (`$env:API_KEY="…"; npm test`, `$env.API_KEY = …`) and declare-word prefixes (`export`/`set API_KEY=… && npm test`) are stripped the same way; they used to put the assignment itself on the chip.
+
+- `doctor` now also names config values that would be clamped or ignored instead of reporting `config ok`: a `barWidth`/`bars.width` outside 4–20 (a negative one silently reverted to the automatic width), a `gitTimeoutMs` outside 50–2000, unknown keys inside `bars`, setting both `barWidth` and `bars.width`, and `colors` overrides that are not ANSI code strings (including a `state` override, which never took effect).
+
 - Invalid JSON no longer half-applies: `uninstall` with an unparseable `settings.json` stops before deleting the installed files (the settings may still point at the launcher), and `install --preset` with an unparseable existing `config.json` stops before changing anything instead of reporting success while the preset was never saved.
 
 - CLI flags accept the equals form (`--preset=line`, `--width=100`), and bad flag use is named instead of silently defaulted: a missing value, a non-numeric `--width`, an unknown preset on any command, or a flag the command does not use (`preview --force`) now exits 1 saying which flag is wrong.
