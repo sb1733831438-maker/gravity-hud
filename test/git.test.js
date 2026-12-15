@@ -4,13 +4,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { collectGit, parseGitStatus, parseStashList, readDetachedHead, readGitOperation } from '../lib/git.js';
+import { collectGit, parseGitStatus, parseStashList, readDetachedHead, readGit, readGitOperation } from '../lib/git.js';
 import { resolveConfig } from '../lib/config.js';
 import { renderHud } from '../lib/render.js';
 import { stripAnsi } from '../lib/ansi.js';
 
 test('parseGitStatus reads branch and dirty files', () => {
-  assert.deepEqual(parseGitStatus('## main...origin/main\n'), { branch: 'main', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, upstreamGone: false });
+  assert.deepEqual(parseGitStatus('## main...origin/main\n'), { branch: 'main', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, staged: 0, untracked: 0, upstreamGone: false });
   assert.deepEqual(parseGitStatus('## feature/hud...origin/feature/hud [ahead 1]\n M file.js\n'), {
     branch: 'feature/hud',
     dirty: true,
@@ -18,6 +18,8 @@ test('parseGitStatus reads branch and dirty files', () => {
     behind: 0,
     files: 1,
     conflicts: 0,
+    staged: 0,
+    untracked: 0,
     upstreamGone: false,
   });
   assert.deepEqual(parseGitStatus('## main...origin/main [ahead 2, behind 1]\n'), {
@@ -27,11 +29,13 @@ test('parseGitStatus reads branch and dirty files', () => {
     behind: 1,
     files: 0,
     conflicts: 0,
+    staged: 0,
+    untracked: 0,
     upstreamGone: false,
   });
-  assert.deepEqual(parseGitStatus('## HEAD (no branch)\n'), { branch: 'HEAD', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, upstreamGone: false });
-  assert.deepEqual(parseGitStatus('## No commits yet on master\n'), { branch: 'master', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, upstreamGone: false });
-  assert.deepEqual(parseGitStatus('## Initial commit on main\n'), { branch: 'main', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, upstreamGone: false });
+  assert.deepEqual(parseGitStatus('## HEAD (no branch)\n'), { branch: 'HEAD', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, staged: 0, untracked: 0, upstreamGone: false });
+  assert.deepEqual(parseGitStatus('## No commits yet on master\n'), { branch: 'master', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, staged: 0, untracked: 0, upstreamGone: false });
+  assert.deepEqual(parseGitStatus('## Initial commit on main\n'), { branch: 'main', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, staged: 0, untracked: 0, upstreamGone: false });
   assert.deepEqual(parseGitStatus('## No commits yet on feature/hud\nA  file.js\n'), {
     branch: 'feature/hud',
     dirty: true,
@@ -39,6 +43,8 @@ test('parseGitStatus reads branch and dirty files', () => {
     behind: 0,
     files: 1,
     conflicts: 0,
+    staged: 1,
+    untracked: 0,
     upstreamGone: false,
   });
   assert.equal(parseGitStatus(''), null);
@@ -362,7 +368,7 @@ test('a detached HEAD is named by its commit, not as a branch called HEAD', () =
   const collected = collectGit(
     { workspace: { project_dir: '/tmp/not-used' } },
     resolveConfig({}),
-    () => ({ branch: 'HEAD', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, upstreamGone: false }),
+    () => ({ branch: 'HEAD', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, staged: 0, upstreamGone: false }),
     () => 0,
     () => '',
     () => '5251bf5',
@@ -371,10 +377,139 @@ test('a detached HEAD is named by its commit, not as a branch called HEAD', () =
   const onBranch = collectGit(
     { workspace: { project_dir: '/tmp/not-used' } },
     resolveConfig({}),
-    () => ({ branch: 'main', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, upstreamGone: false }),
+    () => ({ branch: 'main', dirty: false, ahead: 0, behind: 0, files: 0, conflicts: 0, staged: 0, upstreamGone: false }),
     () => 0,
     () => '',
     () => '5251bf5',
   );
   assert.equal(onBranch.detached, '');
+});
+
+test('staged paths are named from the index column, conflicts are not staged', () => {
+  // X is the index state, Y the worktree: MM is staged and edited again,
+  // UU is an unmerged conflict, and a worktree-only edit stages nothing.
+  const parsed = parseGitStatus('## main\nM  a.js\nMM b.js\n M c.js\nUU d.js\nA  e.js\n');
+  assert.equal(parsed.files, 5);
+  assert.equal(parsed.staged, 3);
+  assert.equal(parsed.conflicts, 1);
+  assert.equal(parseGitStatus('## main\n M a.js\n D b.js\n').staged, 0);
+  const text = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ color: false }),
+    git: { kind: 'git', branch: 'main', dirty: true, files: 3, staged: 2, stash: 1 },
+    env: {},
+  }));
+  assert.match(text, /main\*3 staged 2 stash 1/);
+  const zh = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ color: false, locale: 'zh-CN' }),
+    git: { kind: 'git', branch: 'main', dirty: true, files: 1, staged: 1 },
+    env: {},
+  }));
+  assert.match(zh, /main\*1 已暂存 1/);
+  const plain = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ color: false }),
+    git: { kind: 'git', branch: 'main', dirty: true, files: 1, staged: 0 },
+    env: {},
+  }));
+  assert.doesNotMatch(plain, /staged/);
+  // collectGit passes the count through from the live read.
+  const collected = collectGit(
+    { workspace: { current_dir: '/tmp/project' } },
+    resolveConfig({}),
+    () => ({ branch: 'main', dirty: true, ahead: 0, behind: 0, files: 2, conflicts: 0, staged: 1, upstreamGone: false }),
+    () => 0,
+    () => '',
+    () => '',
+  );
+  assert.equal(collected.staged, 1);
+});
+
+test('untracked paths are named, not hidden as a clean tree', () => {
+  // "??" entries are files the agent just created. The status read used
+  // -uno, so a tree whose only change was new files rendered clean.
+  const parsed = parseGitStatus('## main\n M a.js\n?? new.js\n?? src/\n');
+  assert.equal(parsed.files, 3);
+  assert.equal(parsed.untracked, 2);
+  assert.equal(parsed.dirty, true);
+  assert.equal(parseGitStatus('## main\n?? only.js\n').dirty, true);
+  assert.equal(parseGitStatus('## main\n M a.js\n').untracked, 0);
+  const text = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ color: false }),
+    git: { kind: 'git', branch: 'main', dirty: true, files: 3, staged: 1, untracked: 2, stash: 1 },
+    env: {},
+  }));
+  assert.match(text, /main\*3 staged 1 untracked 2 stash 1/);
+  const zh = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ color: false, locale: 'zh-CN' }),
+    git: { kind: 'git', branch: 'main', dirty: true, files: 1, untracked: 1 },
+    env: {},
+  }));
+  assert.match(zh, /main\*1 未跟踪 1/);
+  const plain = stripAnsi(renderHud({
+    session: { terminal_width: 100 },
+    config: resolveConfig({ color: false }),
+    git: { kind: 'git', branch: 'main', dirty: true, files: 1, untracked: 0 },
+    env: {},
+  }));
+  assert.doesNotMatch(plain, /untracked/);
+  const collected = collectGit(
+    { workspace: { current_dir: '/tmp/project' } },
+    resolveConfig({}),
+    () => ({ branch: 'main', dirty: true, ahead: 0, behind: 0, files: 2, conflicts: 0, staged: 0, untracked: 2, upstreamGone: false }),
+    () => 0,
+    () => '',
+    () => '',
+  );
+  assert.equal(collected.untracked, 2);
+});
+
+test('the user git config cannot reshape the status the chip parses', () => {
+  // color.status=always wraps the branch, ahead count, and XY codes in
+  // escapes; status.aheadBehind=false collapses ahead/behind into
+  // "[different]". Either one silently broke the chip for users with
+  // that config.
+  const colored = parseGitStatus('## \x1b[32mmain\x1b[m...\x1b[31morigin/main\x1b[m [ahead \x1b[32m1\x1b[m]\n\x1b[32mM\x1b[m  a.js\n\x1b[31m??\x1b[m new.js\n');
+  assert.equal(colored.branch, 'main');
+  assert.equal(colored.ahead, 1);
+  assert.equal(colored.staged, 1);
+  assert.equal(colored.untracked, 1);
+  const dir = mkdtempSync(path.join(tmpdir(), 'gravity-hud-config-'));
+  const saved = { ...process.env };
+  try {
+    const git = (args, cwd = dir) => {
+      const result = spawnSync('git', args, {
+        cwd,
+        encoding: 'utf8',
+        env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.com', GIT_TERMINAL_PROMPT: '0' },
+      });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    git(['init', '-q', '--bare', 'remote.git']);
+    git(['clone', '-q', 'remote.git', 'work']);
+    const work = path.join(dir, 'work');
+    git(['checkout', '-qb', 'main'], work);
+    writeFileSync(path.join(work, 'a.txt'), 'x\n');
+    git(['add', '.'], work);
+    git(['commit', '-qm', 'init'], work);
+    git(['push', '-q', '-u', 'origin', 'main'], work);
+    writeFileSync(path.join(work, 'a.txt'), 'x\ny\n');
+    git(['commit', '-qam', 'second'], work);
+    writeFileSync(path.join(work, 'new.txt'), 'z\n');
+    process.env.GIT_CONFIG_COUNT = '2';
+    process.env.GIT_CONFIG_KEY_0 = 'color.status';
+    process.env.GIT_CONFIG_VALUE_0 = 'always';
+    process.env.GIT_CONFIG_KEY_1 = 'status.aheadBehind';
+    process.env.GIT_CONFIG_VALUE_1 = 'false';
+    const live = readGit(work, 5000);
+    assert.equal(live.branch, 'main');
+    assert.equal(live.ahead, 1);
+    assert.equal(live.untracked, 1);
+  } finally {
+    process.env = saved;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

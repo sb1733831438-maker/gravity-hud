@@ -73,3 +73,27 @@ test('doctor reports config issues and invalid JSON instead of ok', () => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('doctor names values that would be clamped or ignored', () => {
+  const issues = configIssues({
+    barWidth: 100,
+    bars: { width: 12, widht: 12 },
+    gitTimeoutMs: 99999,
+    colors: { model: 'pink', good: 95, state: { idle: '91' } },
+  }).join('\n');
+  assert.match(issues, /"barWidth" must be an integer from 4 to 20, got 100/);
+  assert.match(issues, /unknown key "bars\.widht" \(did you mean "width"\?\)/);
+  assert.match(issues, /"barWidth" overrides "bars\.width"/);
+  assert.match(issues, /"gitTimeoutMs" must be from 50 to 2000, got 99999/);
+  assert.match(issues, /color "model" must be an ANSI code string/);
+  assert.match(issues, /color "good" must be an ANSI code string/);
+  assert.match(issues, /color "state" cannot be overridden/);
+  // In-range values, including a 256-color code, stay quiet.
+  assert.deepEqual(configIssues({
+    bars: { width: 20 },
+    gitTimeoutMs: 50,
+    colors: { model: '38;5;196' },
+  }), []);
+  assert.match(configIssues({ barWidth: -5 }).join('\n'), /from 4 to 20, got -5/);
+  assert.match(configIssues({ barWidth: 12.9 }).join('\n'), /from 4 to 20, got 12\.9/);
+});

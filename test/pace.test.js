@@ -130,6 +130,53 @@ test('observePace throttles writes, bounds the file, and skips a new window', ()
   }
 });
 
+test('the forecast names its quota instead of riding on the lowest one', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gravity-pace-'));
+  const file = path.join(dir, 'pace.json');
+  try {
+    // Daily sorts first (least remaining) but sends no reset time, so only
+    // weekly can be forecast. The chip used to print weekly's run-out
+    // right after daily's percent, as if daily were about to exhaust.
+    const quota = (weekly, resetSeconds) => ({
+      daily: { remaining_fraction: 0.1 },
+      weekly: { remaining_fraction: weekly / 100, reset_in_seconds: resetSeconds },
+    });
+    const start = 1_700_000_000_000;
+    observePace({ file, quota: quota(50, 10_800), now: start });
+    observePace({ file, quota: quota(45, 10_200), now: start + 600_000 });
+    const pace = observePace({ file, quota: quota(40, 9600), now: start + 1_200_000 });
+    assert.equal(pace.kind, 'exhaust');
+    assert.equal(pace.quotaId, 'weekly');
+
+    const session = (width) => ({
+      quota: quota(40, 9600),
+      terminal_width: width,
+      context_window: { used_percentage: 20 },
+    });
+    const wide = stripAnsi(renderHud({
+      session: session(140),
+      config: resolveConfig({ preset: 'full', color: false }),
+      env: {},
+      now: start + 1_200_000,
+      pace,
+    }));
+    assert.match(wide, /week .*40%.*pace limit in ~1h20m/);
+    assert.doesNotMatch(wide, /day .*10% · pace limit/);
+    // Below 120 columns only daily is shown; the forecast stands alone
+    // under its own quota label instead of attaching to daily.
+    const narrow = stripAnsi(renderHud({
+      session: session(80),
+      config: resolveConfig({ preset: 'full', color: false }),
+      env: {},
+      now: start + 1_200_000,
+      pace,
+    }));
+    assert.match(narrow, /day .*10% · week pace limit in ~1h20m/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a corrupt pace file is replaced and a symlink is left alone', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gravity-pace-'));
   const file = path.join(dir, 'pace.json');
@@ -156,6 +203,19 @@ test('a corrupt pace file is replaced and a symlink is left alone', () => {
         now: now + 60_000,
       });
       assert.equal(readFileSync(target, 'utf8'), 'keep');
+
+      // A symlink planted at the predictable temp path must not be
+      // written through either.
+      const victim = path.join(dir, 'victim.txt');
+      writeFileSync(victim, 'keep');
+      symlinkSync(victim, `${file}.${process.pid}.tmp`);
+      observePace({
+        file,
+        quota: { weekly: { remaining_fraction: 0.3, reset_in_seconds: 3600 } },
+        now: now + 120_000,
+      });
+      assert.equal(readFileSync(victim, 'utf8'), 'keep');
+      assert.equal(JSON.parse(readFileSync(file, 'utf8')).buckets.weekly.length, 2);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -101,6 +110,80 @@ test('tool calls pair with the following result step', () => {
   assert.equal(state.tools[1].status, 'error');
 });
 
+test('tool targets never carry URL credentials or env assignments', () => {
+  const state = emptyTranscript();
+  reduceRecord(state, {
+    type: 'PLANNER_RESPONSE',
+    tool_calls: [
+      { name: 'read_url_content', args: { Url: 'https://example.com/files/report.pdf?token=SECRET123&sig=abc' } },
+      { name: 'read_url_content', args: { Url: 'https://user:pass@example.com/s/AbC123xYzTokenValue99' } },
+      { name: 'read_url_content', args: { Url: 'https://example.com/docs/getting-started#install' } },
+      { name: 'run_command', args: { CommandLine: 'API_KEY=SECRET456 npm test' } },
+      { name: 'run_command', args: { CommandLine: 'TOKEN="two words" env FOO=bar python3 -m pytest' } },
+      { name: 'run_command', args: { CommandLine: 'sudo -u root systemctl status' } },
+      { name: 'run_command', args: { CommandLine: 'ONLY=assignment' } },
+      { name: 'view_file', args: { AbsolutePath: '/repo/report.pdf?token=SECRET789' } },
+      // PowerShell/Nushell assignments and declare-word prefixes are the
+      // same leak in other spellings: the assignment itself used to
+      // become the chip. A bare `set -euo pipefail` still names `set`.
+      { name: 'run_command', args: { CommandLine: '$env:API_KEY="SECRETvalue"; npm test' } },
+      { name: 'run_command', args: { CommandLine: "$env.API_KEY = 'SECRETvalue'; npm test" } },
+      { name: 'run_command', args: { CommandLine: 'export API_KEY=SECRETvalue && npm test' } },
+      { name: 'run_command', args: { CommandLine: 'set API_KEY=SECRETvalue && npm test' } },
+      { name: 'run_command', args: { CommandLine: '(API_KEY=SECRETvalue npm test)' } },
+      { name: 'run_command', args: { CommandLine: 'set -euo pipefail' } },
+    ],
+  });
+  assert.deepEqual(state.tools.map((tool) => tool.target), [
+    'report.pdf',
+    'example.com',
+    'getting-started',
+    'npm',
+    'python3',
+    'systemctl',
+    '',
+    'report.pdf',
+    'npm',
+    'npm',
+    'npm',
+    'npm',
+    'npm',
+    'set',
+  ]);
+  assert.ok(!JSON.stringify(state.tools).includes('SECRET'));
+
+  // A cache written by an older version may already hold those shapes;
+  // loading it scrubs them instead of putting them back on the chip.
+  const dir = mkdtempSync(path.join(tmpdir(), 'gravity-hud-scrub-'));
+  const file = path.join(dir, 'transcript.jsonl');
+  const cache = path.join(dir, 'cache');
+  try {
+    writeFileSync(file, '{}\n{}\n');
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(path.join(cache, `${requireHash(file)}.json`), JSON.stringify({
+      path: file,
+      offset: 3,
+      size: 3,
+      mtimeMs: 0,
+      state: {
+        tools: [
+          { name: 'read_url_content', target: 'report.pdf?token=SECRET123', status: 'done' },
+          { name: 'run_command', target: 'API_KEY=SECRET456', status: 'done' },
+          { name: 'run_command', target: '$env:API_KEY=SECRETvalue', status: 'done' },
+          { name: 'view_file', target: 'app.js', status: 'done' },
+        ],
+        todos: { items: [] },
+        task: { name: '', status: '' },
+        startedAt: '',
+      },
+    }));
+    const loaded = loadTranscript(file, cache);
+    assert.deepEqual(loaded.tools.map((tool) => tool.target), ['report.pdf', '', '', 'app.js']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a RUNNING step does not settle the tool; the later result does', () => {
   const state = emptyTranscript();
   reduceRecord(state, {
@@ -182,6 +265,38 @@ test('incremental reads only new bytes', () => {
     const second = loadTranscript(file, cache);
     assert.equal(second.tools.at(-1).name, 'grep_search');
     assert.equal(second.tools[0].status, 'done');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the transcript cache is private and never follows a symlink', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gravity-hud-cache-mode-'));
+  const file = path.join(dir, 'transcript.jsonl');
+  const cache = path.join(dir, 'cache');
+  try {
+    writeFileSync(file, `${JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      tool_calls: [{ name: 'view_file', args: { AbsolutePath: '/repo/a.js' } }],
+    })}\n`);
+    loadTranscript(file, cache);
+    const cachedFile = path.join(cache, `${requireHash(file)}.json`);
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(cachedFile).mode & 0o777, 0o600);
+      // A loose cache from an older version tightens on the next hit,
+      // without waiting for an append to rewrite it.
+      chmodSync(cachedFile, 0o644);
+      loadTranscript(file, cache);
+      assert.equal(statSync(cachedFile).mode & 0o777, 0o600);
+      // A planted symlink is neither read nor written through.
+      const outside = path.join(dir, 'outside.json');
+      writeFileSync(outside, 'untouched');
+      rmSync(cachedFile);
+      symlinkSync(outside, cachedFile);
+      const loaded = loadTranscript(file, cache);
+      assert.equal(loaded.tools[0].target, 'a.js');
+      assert.equal(readFileSync(outside, 'utf8'), 'untouched');
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

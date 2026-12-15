@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -132,6 +132,57 @@ test('install previews a sample and tells you how to uninstall', () => {
     assert.equal(doctor.status, 0, doctor.stderr);
     assert.match(doctor.stdout, /launcher missing/);
     assert.match(doctor.stdout, /settings not configured/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('doctor names a dead settings target and an unrunnable launcher', () => {
+  const { home, env } = isolatedEnv();
+  try {
+    const agyDir = path.join(home, '.gemini', 'antigravity-cli');
+    const installDir = path.join(agyDir, 'gravity-hud');
+    mkdirSync(installDir, { recursive: true });
+    const launcherName = process.platform === 'win32' ? 'statusline.cmd' : 'statusline.sh';
+    const launcher = path.join(installDir, launcherName);
+    writeFileSync(launcher, '#!/bin/sh\necho hi\n');
+    if (process.platform !== 'win32') chmodSync(launcher, 0o644);
+    const writeSettings = (command) => writeFileSync(
+      path.join(agyDir, 'settings.json'),
+      JSON.stringify({ statusLine: { type: 'command', command } }),
+    );
+    // Settings still name gravity-hud, but the path they point at is
+    // gone and the installed launcher lost its executable bit: doctor
+    // used to report both as healthy while nothing could run.
+    writeSettings(`~/.gemini/antigravity-cli/gravity-hud-old/${launcherName}`);
+    let doctor = run(['doctor'], { env });
+    assert.equal(doctor.status, 0, doctor.stderr);
+    assert.match(doctor.stdout, /settings gravity-hud \(command target missing\)/);
+    if (process.platform !== 'win32') {
+      assert.match(doctor.stdout, /launcher not executable/);
+    }
+    // The command install actually writes, with a runnable launcher.
+    writeSettings(`~/.gemini/antigravity-cli/gravity-hud/${launcherName}`);
+    if (process.platform !== 'win32') chmodSync(launcher, 0o755);
+    doctor = run(['doctor'], { env });
+    assert.match(doctor.stdout, /settings gravity-hud\n/);
+    assert.match(doctor.stdout, /launcher ok/);
+    // A working launcher at a custom path is named as custom, not dead;
+    // a command that merely mentions gravity-hud is another command.
+    const custom = path.join(home, 'my-gravity-hud', launcherName);
+    mkdirSync(path.dirname(custom), { recursive: true });
+    writeFileSync(custom, '#!/bin/sh\necho hi\n');
+    writeSettings(custom);
+    doctor = run(['doctor'], { env });
+    assert.match(doctor.stdout, /settings gravity-hud \(custom launcher path\)/);
+    writeSettings('echo gravity-hud');
+    doctor = run(['doctor'], { env });
+    assert.match(doctor.stdout, /settings other command/);
+    // A directory where the launcher should be is not a launcher.
+    rmSync(launcher);
+    mkdirSync(launcher);
+    doctor = run(['doctor'], { env });
+    assert.match(doctor.stdout, /launcher not a file/);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
